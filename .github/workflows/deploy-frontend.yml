@@ -94,3 +94,28 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+
+  # Tell search engines that use IndexNow (Bing, and the engines that use its index, such as DuckDuckGo; Yandex) which
+  # pages exist, after every deploy. The site lives under /Moon-Forge/, so crawlers never find its sitemap from the
+  # domain root. No account and no secret: the key is public by design and is served at the site root as <key>.txt.
+  # Best effort: a failed ping never fails the deploy.
+  indexnow:
+    name: Notify search engines (IndexNow)
+    needs: deploy
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: frontend/public
+      - name: Ping IndexNow with the sitemap URLs
+        run: |
+          set -e
+          key=$(ls frontend/public | grep -E '^[0-9a-f]{32}\.txt$' | head -1 | sed 's/\.txt$//')
+          [ -n "$key" ] || { echo "::warning::no IndexNow key file"; exit 0; }
+          site=https://xen-moon-forge-protocol.github.io/Moon-Forge
+          urls=$(grep -o '<loc>[^<]*</loc>' frontend/public/sitemap.xml | sed 's/<[^>]*>//g' | jq -R . | jq -s -c .)
+          body=$(jq -n -c --arg key "$key" --arg loc "$site/$key.txt" --argjson urls "$urls"             '{host:"xen-moon-forge-protocol.github.io", key:$key, keyLocation:$loc, urlList:$urls}')
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -H 'Content-Type: application/json; charset=utf-8'             -d "$body" https://api.indexnow.org/indexnow || echo 000)
+          echo "IndexNow: HTTP $code for $(printf '%s' "$urls" | jq length) URLs (200/202 = accepted)"
