@@ -119,3 +119,12 @@ jobs:
           body=$(jq -n -c --arg key "$key" --arg loc "$site/$key.txt" --argjson urls "$urls"             '{host:"xen-moon-forge-protocol.github.io", key:$key, keyLocation:$loc, urlList:$urls}')
           code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -H 'Content-Type: application/json; charset=utf-8'             -d "$body" https://api.indexnow.org/indexnow || echo 000)
           echo "IndexNow: HTTP $code for $(printf '%s' "$urls" | jq length) URLs (200/202 = accepted)"
+      # A dated public copy of the main entry points in the Internet Archive (Wayback Machine), requested from the runner,
+      # one at a time; best effort (its anonymous Save Page Now has a low rate limit).
+      - name: Ask the Internet Archive for a dated copy
+        run: |
+          site=https://xen-moon-forge-protocol.github.io/Moon-Forge
+          for p in '' llms.txt llms-full.txt .well-known/agent-card.json links.json; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 60 -A 'moon-forge-site-deploy' "https://web.archive.org/save/$site/$p" || echo 000)
+            echo "Wayback save $site/$p: HTTP $code"; sleep 15
+          done
