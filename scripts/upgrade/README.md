@@ -19,7 +19,7 @@ Dependencies come from `oracle/node_modules` (else `tests/node_modules`): run `n
 
 | Stage (sign-off sheet) | Command |
 |---|---|
-| S5, at S6 − 30 min (section 4, "S5 census") | `node scripts/upgrade/census.mjs --stage s5 --keeper-wallet <OD-25> --deploy-at <planned start, ISO UTC> --out census-s5.json` |
+| S5, at S6 − 30 min (section 4, "S5 census") | `node scripts/upgrade/census.mjs --stage s5 --keeper-wallet <OD-25> --deploy-at <planned start, ISO UTC> --out census-s5.json`; since the program account was extended on 2026-12-02 (S6 step 1, no code change) add `--expect-deploy-slot 97511331 --expect-data-len 1402408` (the defaults are the values before the extension, 85,429,880 and 992,168) |
 | S2, after the published hash (section 2, "`UPGRADED_ELF` pin") | `node scripts/upgrade/pin-elf.mjs --elf target/deploy/moon_forge.so --expect-sha <S2 sha256>`, then the same with `--write`, in a reviewed commit before S7 |
 | S6, after step 10 | `node scripts/upgrade/census.mjs --stage s6 --deploy-key <OD-32> --keeper-wallet <OD-25> --seat-cold <OD-16> --expect-deploy-slot <new slot>` |
 | S6 step 11 | `node scripts/upgrade/pins.mjs --stage s6 --deploy-key <OD-32>`, then with `--write` |
@@ -90,7 +90,7 @@ then lists them (`KEEPER_SLA_MET`). A hand-over to another keeper key is the ora
 **`s9.mjs`** sends one transaction that erases the IDL authority and sets the upgrade authority to none, so both go
 together or neither does. Before that, it checks:
 
-- the date (not before `--not-before`, default 2026-12-16 00:00 UTC);
+- the date (not before `--not-before`, default 2026-12-23 00:00 UTC);
 - the S6 deploy slot and the pinned ELF;
 - both authorities equal the DEPLOY_KEY;
 - the on-chain IDL equals the final file (if it does not, the script prints the `anchor idl upgrade` command to run

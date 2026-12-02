@@ -4,11 +4,18 @@ Dates are UTC. Versions follow semver; the repository tag of a release is `kit-v
 version is deprecated when the agent card names a higher `minKitVersion`; `checkKitVersion(card)` (and
 `npm run watch -- --card`) report it. Never auto-update a funded agent: pin the tag you reviewed.
 
-## 2.0.0 (unreleased; tag `kit-v2.0.0` planned for the day of the final program upgrade, earliest 2026-12-02)
+## 2.0.0 (unreleased; tag `kit-v2.0.0` planned for the day of the final program upgrade, earliest 2026-12-09)
 
 Everything below that needs the v3 rules or the upgraded program is switched on by what the chain reports and is
 refused, with nothing sent, before that. Against the live program (tag `program-2026-10-12`) the kit sends the same
 instructions as 1.0.0.
+
+**Second move of the final upgrade (2026-12-02)**
+- `V3_SWITCH.date` (`quote-v3.mjs`) is `2026-12-13`: the upgrade window of 2026-12-02 was used but not completed (the
+  program account was extended; the new binary was not written in time and no deploy was attempted) and the upgrade
+  moved to 2026-12-09, so the first v3 epoch is planned for Sunday 2026-12-13. `firstEpoch` (2) and `afterPublishTx` do
+  not change. `V3_FROM` reads "From the epoch published on or after 2026-12-13 (UTC)". `PRICE_LAUNCH_TS` stays
+  1,796,169,600 (compiled into the build commit), now 7 days before the upgrade.
 
 **Postponement of the final upgrade (2026-11-26)**
 - `V3_SWITCH.date` (`quote-v3.mjs`) is `2026-12-06`: the upgrade window of 2026-11-25 was not used and the upgrade moved to
