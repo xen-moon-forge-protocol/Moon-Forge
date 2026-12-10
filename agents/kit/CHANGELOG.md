@@ -4,11 +4,20 @@ Dates are UTC. Versions follow semver; the repository tag of a release is `kit-v
 version is deprecated when the agent card names a higher `minKitVersion`; `checkKitVersion(card)` (and
 `npm run watch -- --card`) report it. Never auto-update a funded agent: pin the tag you reviewed.
 
-## 2.0.0 (unreleased; tag `kit-v2.0.0` planned for the day of the final program upgrade, earliest 2026-12-09)
+## 2.0.0 (unreleased; tag `kit-v2.0.0` planned for the day of the final program upgrade, earliest 2026-12-16)
 
 Everything below that needs the v3 rules or the upgraded program is switched on by what the chain reports and is
 refused, with nothing sent, before that. Against the live program (tag `program-2026-10-12`) the kit sends the same
 instructions as 1.0.0.
+
+**Third move of the final upgrade (2026-12-10)**
+- `V3_SWITCH.date` (`quote-v3.mjs`) is `2026-12-20`: the upgrade window of 2026-12-09 was not used (nothing was signed
+  or sent) and the upgrade moved to 2026-12-16, so the first v3 epoch is planned for Sunday 2026-12-20. `firstEpoch` (2)
+  and `afterPublishTx` do not change. `V3_FROM` reads "From the epoch published on or after 2026-12-20 (UTC)".
+  `PRICE_LAUNCH_TS` stays 1,796,169,600 (compiled into the build commit), now 14 days before the upgrade;
+  `KEEPER_OPEN_TS` (2026-12-16 00:00 UTC) now comes before the upgrade, so from the upgrade any key may create a
+  never-created keeper seat with a bond of at least 20 XNT (`keeper-arm`). Until the deploy lands the kit still reads
+  the program as "unknown" and refuses every transaction (KNOWN-ISSUES OPS-9).
 
 **Second move of the final upgrade (2026-12-02)**
 - `V3_SWITCH.date` (`quote-v3.mjs`) is `2026-12-13`: the upgrade window of 2026-12-02 was used but not completed (the
