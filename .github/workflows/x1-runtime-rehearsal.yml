@@ -1,0 +1,635 @@
+name: X1 runtime rehearsal
+
+# The mainnet-fork rehearsal 8.6 of the final upgrade binary (S2), repeated on X1's current validator runtime, Tachyon
+# 4.1.3. This is the public gate "Mainnet-fork rehearsal 8.6 repeated on Tachyon 4.1.3" of
+# deployments/upgrade-v3-signoff.md (section 8) and of docs/UPGRADE-2026-11.md, "Schedule change (2026-12-10)",
+# paragraph "The network's runtime": before the window the same rehearsal runs on Tachyon 4.1.3 with X1 mainnet's
+# feature set and with every v4.1 gate on, and the deploy goes ahead only if both runs are green.
+#
+# Three jobs:
+#   s2         checks out the build commit (tag program-2026-11-25) and rebuilds the binary exactly as the published
+#              rebuild procedure says (docs/UPGRADE-2026-11.md section 2: Agave solana-cli 3.1.11,
+#              `SOURCE_DATE_EPOCH=0 cargo build-sbf --manifest-path programs/moon-forge/Cargo.toml`); it fails unless
+#              the binary is 1,402,408 bytes with sha256 4be7e34d...99b5, the published S2 values.
+#   tachyon    clones the official Tachyon repository (github.com/x1-labs/tachyon) at the given tag, stops unless the
+#              tag is the given commit, and builds tachyon-test-validator, solana and solana-keygen in release mode
+#              (the tree's own rust-toolchain.toml picks Rust: 1.95.0 at v4.1.3). The three binaries are cached under
+#              the commit, so a re-run skips the build; a cache hit still checks that the tag points to the commit.
+#   rehearsal  reads X1 mainnet's feature status with the Tachyon CLI, installs a `solana-test-validator` shim that runs
+#              tachyon-test-validator in the chosen feature mode, then runs `MAINNET_SO=<rebuilt S2> bash
+#              tests/mainnet-fork.sh` once per mode, one validator at a time. The CLI of those runs is Agave 3.1.11's
+#              `solana` (the CLI that S6 uses); only the validator is Tachyon. While each fork runs, the local feature
+#              set is read back and compared with the expected one.
+#
+# Feature modes (input "modes", default both):
+#   x1-mainnet  `--url https://rpc.mainnet.x1.xyz --clone-feature-set`: every feature not active on X1 mainnet is off in
+#               genesis, i.e. the network as it is today.
+#   x1-next     the same list of inactive features MINUS the ten gates X1 announced for v4.1 (SIMD-0458, 0406, 0431,
+#               0291, 0337, 0186, 0286, 0437 twice, 0387), one `--deactivate-feature` per remaining id: the network once
+#               every announced v4.1 gate is on.
+# Mode "all" (every feature the release knows) is not offered: it would also turn on SIMD-0500 (disable SBPF v0-v2
+# deployment, H5tHG6Gm...gmAF), which X1 has not scheduled and which by design refuses the deployment of an SBPF v0
+# binary such as S2 and the setting of the upgrade authority to none; that run would fail for a reason the network does
+# not have. The rehearsal also fails at once if SIMD-0500 is ACTIVE on X1 mainnet (the S2 binary could not be deployed
+# there), and checks that it stays off in x1-next.
+#
+# On mainnet the ProgramData has held 1,402,408 bytes since the extension of 2026-12-02, so the fork clones an account
+# that is already NEW-sized and the script's extend step is skipped: that is the real state of the window.
+#
+# It only READS X1 mainnet (feature status, cluster version, the program's accounts and binary, the Core binary) and never
+# sends a transaction there; every transaction goes to the local test validator, signed by throwaway keys. No secrets.
+# Manual only: Actions -> X1 runtime rehearsal -> Run workflow. About 1.5 to 2 hours on a cold cache (the Tachyon build
+# takes most of it), about 30-40 minutes once the Tachyon binaries are cached. Artifacts: both fork logs, the validator
+# logs, the feature lists, the S2 binary with its hashes and summary.txt (also written to the run summary). Actions pinned
+# to commit SHAs (version in the comment), the same pins as program-tests.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tachyon_tag:
+        description: 'Tachyon release tag (github.com/x1-labs/tachyon)'
+        required: true
+        default: 'v4.1.3'
+      tachyon_commit:
+        description: 'Commit the tag must point to (the run fails otherwise)'
+        required: true
+        default: 'c9c029de7bdeda2cf2706f48e62a93eb23ea9e43'
+      modes:
+        description: 'Feature modes, space-separated: x1-mainnet, x1-next'
+        required: true
+        default: 'x1-mainnet x1-next'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: x1-runtime-rehearsal
+  cancel-in-progress: false
+
+env:
+  SOLANA_VERSION: '3.1.11'   # Agave solana-cli / cargo-build-sbf of the published rebuild (docs/UPGRADE-2026-11.md section 2)
+  # The build commit and its published values (frontend/src/facts.ts finalUpgradeBuild; docs/UPGRADE-2026-11.md section 2)
+  S2_TAG: 'program-2026-11-25'
+  S2_COMMIT: 'a318c7a2d37f710b00302f2504a49f93b5369316'
+  S2_SHA256: '4be7e34db410c416a3f97f97896e331c6eabf9ed2ccbbc195fc61fbcce6199b5'
+  S2_BYTES: '1402408'
+  S2_EXEC_HASH: '802f5769158e5f5198c77abdc66ef45bf7ec7ac40c746575013026852cf61800'
+  # anchor idl build --no-docs of the build commit = frontend/src/idl/moon_forge.v3.json; tests/fork-rehearsal.mjs reads it
+  IDL_SHA256: '9617cd5eaf80168026957ae77396fc72497e9c154de2f55432b0f571e793a72f'
+  X1_RPC: 'https://rpc.mainnet.x1.xyz'
+  # SIMD-0500, disable SBPF v0-v2 deployment (not scheduled on X1; must never be on in these runs)
+  SIMD_0500: 'H5tHG6Gm5C43MTxoqic4n4DCZsrn6XVCgPJmxgiPgmAF'
+  # The v4.1 gates X1 announced, in this order: SIMD-0458, 0406, 0431, 0291, 0337, 0186, 0286, 0437 (two ids), 0387
+  V41_GATES: >-
+    946a3XE1npFDfcsHFBEN4PN9peh3hDxt6EXeBfS4uhzj
+    DmcKp66WAU54yDkek3UqV9oM15trqx4mFkgJRzY7YN75
+    8V2wkLxjq8fNRwi16ZXokpCyBTqD88fQNSqmG93bY52p
+    61bEFTdhEVGJCzoXtqjDEhVijHBswRPfdJNGZnGCMa5X
+    HCAVQ23dmngwuBbVhR3tuKH3ePmtCXH3eKaNxs577UBS
+    4SXsTS1DG3tLHjvNnXeyFBaHmczku6yHT1HD5R9Gc5r8
+    6bEZLncrDVunEc6z9LY4KxPLwvfLnKaEL3JUWa9vwFDe
+    HmcciRCmsB9v3tjXAL4mb7GDnrkbC7tc5JDjPBPuPCtZ
+    EXKux9PTQjqtY3cxKkEc8j5GfEDC8YndDa951hZ3qejE
+    9WhdYX1mYoXR5KFdrp8qaMrmTokMS8ikUCdMH6cuf6Mi
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Seconds, so that a mistyped input never costs a Tachyon build.
+  check-inputs:
+    name: Check the inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Tag, commit and modes
+        env:
+          TACHYON_TAG: ${{ inputs.tachyon_tag }}
+          TACHYON_COMMIT: ${{ inputs.tachyon_commit }}
+          MODES: ${{ inputs.modes }}
+        run: |
+          set -euo pipefail
+          set -f   # the modes are split on spaces below, never globbed
+          [[ "$TACHYON_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "::error::tachyon_tag '$TACHYON_TAG' is not a tag name"; exit 1; }
+          [[ "$TACHYON_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::tachyon_commit must be a full 40-hex commit id"; exit 1; }
+          n=0
+          for m in $MODES; do
+            case "$m" in
+              x1-mainnet|x1-next) n=$((n + 1)) ;;
+              all) echo "::error::mode 'all' is not offered: it would turn on SIMD-0500 (disable SBPF v0-v2 deployment, not scheduled on X1), which refuses the SBPF v0 S2 binary by design; see the header of this workflow"; exit 1 ;;
+              *) echo "::error::unknown mode '$m' (x1-mainnet | x1-next)"; exit 1 ;;
+            esac
+          done
+          [ "$n" -gt 0 ] || { echo "::error::no mode given"; exit 1; }
+          echo "tachyon $TACHYON_TAG = $TACHYON_COMMIT; modes: $MODES"
+
+  s2:
+    name: Rebuild the S2 binary (tag program-2026-11-25, Agave 3.1.11)
+    needs: check-inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # the build commit only, in its own directory (the ref fetches the tag)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ env.S2_TAG }}
+          path: s2
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: The tag is the published build commit
+        run: |
+          set -euo pipefail
+          head=$(git -C s2 rev-parse HEAD)
+          echo "$S2_TAG -> $head"
+          [ "$head" = "$S2_COMMIT" ] || { echo "::error::tag $S2_TAG points to $head, not to the build commit $S2_COMMIT"; exit 1; }
+
+      # Host Rust for cargo (the tag has no rust-toolchain file; the SBF build itself uses the platform tools that
+      # cargo-build-sbf downloads). The version of the published toolchain (docs/UPGRADE-2026-11.md section 2).
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # head of the action's stable branch on 2026-10-25; the toolchain is pinned below
+        with:
+          toolchain: '1.94.0'
+
+      # registry only: the target directory starts empty, so the binary is a clean rebuild every time
+      - name: Cache the cargo registry
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: s2-cargo-${{ runner.os }}-${{ hashFiles('s2/Cargo.lock') }}
+
+      - name: Cache the Solana toolchain (Agave install + platform tools)
+        id: solana-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.local/share/solana/install
+            ~/.cache/solana
+          key: solana-${{ runner.os }}-${{ env.SOLANA_VERSION }}
+
+      - name: Install Agave solana-cli ${{ env.SOLANA_VERSION }}
+        if: steps.solana-cache.outputs.cache-hit != 'true'
+        run: sh -c "$(curl -sSfL --retry 3 "https://release.anza.xyz/v${SOLANA_VERSION}/install")"
+
+      - name: Add the Solana toolchain to PATH
+        run: echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Build (the published rebuild command)
+        working-directory: s2
+        run: |
+          set -euo pipefail
+          cargo-build-sbf --version
+          cargo --version
+          SOURCE_DATE_EPOCH=0 cargo build-sbf --manifest-path programs/moon-forge/Cargo.toml
+          git status --porcelain
+
+      - name: Size and sha256 must equal the published S2 values
+        run: |
+          set -euo pipefail
+          so=s2/target/deploy/moon_forge.so
+          size=$(stat -c %s "$so")
+          sum=$(sha256sum "$so" | cut -d' ' -f1)
+          flags=$(od -An -tu4 -j48 -N4 "$so" | tr -d ' ')
+          # executable hash = sha256 of the binary without its trailing zero bytes (what solana-verify prints)
+          exec_hash=$(python3 -I -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read().rstrip(b"\0")).hexdigest())' "$so")
+          echo "binary: $size B, sha256 $sum, executable hash $exec_hash, ELF e_flags $flags (0 = SBPF v0)"
+          [ "$sum" = "$S2_SHA256" ] && [ "$size" = "$S2_BYTES" ] \
+            || { echo "::error::the rebuilt binary is $size B, sha256 $sum; the published S2 binary is $S2_BYTES B, sha256 $S2_SHA256"; exit 1; }
+          [ "$exec_hash" = "$S2_EXEC_HASH" ] || echo "::warning::executable hash $exec_hash differs from the published $S2_EXEC_HASH (the sha256 matches)"
+          idl=s2/frontend/src/idl/moon_forge.v3.json
+          idl_sum=$(sha256sum "$idl" | cut -d' ' -f1)
+          [ "$idl_sum" = "$IDL_SHA256" ] || { echo "::error::the IDL of the build commit has sha256 $idl_sum, not the published $IDL_SHA256"; exit 1; }
+          mkdir -p out
+          cp "$so" out/moon_forge.s2.so
+          cp "$idl" out/moon_forge.json
+          {
+            echo "tag $S2_TAG = $(git -C s2 rev-parse HEAD)"
+            echo "$(cargo-build-sbf --version | head -n 1); $(rustc --version)"
+            echo "binary $size B, sha256 $sum, executable hash $exec_hash, ELF e_flags $flags"
+            echo "IDL sha256 $idl_sum"
+          } | tee out/s2-build.txt
+          echo "S2 rebuilt: $size B, sha256 $sum (equal to the published value)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the S2 binary
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: s2-binary
+          path: out/
+          if-no-files-found: error
+          retention-days: 90
+
+  tachyon:
+    name: Build Tachyon (test validator, CLI, keygen)
+    needs: check-inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    outputs:
+      cache-hit: ${{ steps.bin-cache.outputs.cache-hit }}
+    env:
+      TACHYON_TAG: ${{ inputs.tachyon_tag }}
+      TACHYON_COMMIT: ${{ inputs.tachyon_commit }}
+    steps:
+      # The three binaries, not the whole target directory (several GB that would push the other workflows' caches
+      # out of the repository's cache quota). A cache is only ever written by a run that checked the commit and built it.
+      - name: Cache the Tachyon binaries (keyed by the commit)
+        id: bin-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: tachyon-bin
+          key: tachyon-bin-${{ runner.os }}-${{ inputs.tachyon_commit }}
+
+      - name: The tag still points to the commit (cached binaries)
+        if: steps.bin-cache.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          refs=$(git ls-remote https://github.com/x1-labs/tachyon.git "refs/tags/$TACHYON_TAG" "refs/tags/$TACHYON_TAG^{}")
+          echo "$refs"
+          # an annotated tag lists its commit on the ^{} line; a lightweight tag only has the plain line
+          got=$(echo "$refs" | awk '/\^\{\}$/ {print $1}')
+          [ -n "$got" ] || got=$(echo "$refs" | awk 'NR == 1 {print $1}')
+          [ "$got" = "$TACHYON_COMMIT" ] || { echo "::error::tag $TACHYON_TAG points to '$got', not to $TACHYON_COMMIT"; exit 1; }
+
+      - name: Disk space (frees preinstalled SDKs only when short)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          df -h /
+          avail=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$avail" -lt 30 ]; then
+            echo "only ${avail} GB free: removing preinstalled SDKs this build does not use"
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+
+      - name: Build packages
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libudev-dev llvm clang libprotobuf-dev protobuf-compiler libclang-dev libssl-dev pkg-config zlib1g-dev cmake
+
+      - name: Clone Tachyon ${{ inputs.tachyon_tag }} (github.com/x1-labs/tachyon)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$TACHYON_TAG" https://github.com/x1-labs/tachyon.git tachyon-src
+          head=$(git -C tachyon-src rev-parse HEAD)
+          git -C tachyon-src log -1 --format='%H %cI %s'
+          [ "$head" = "$TACHYON_COMMIT" ] || { echo "::error::tag $TACHYON_TAG is commit $head, not $TACHYON_COMMIT"; exit 1; }
+
+      - name: Rust toolchain of the Tachyon tree (rust-toolchain.toml)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        working-directory: tachyon-src
+        run: |
+          set -euo pipefail
+          cat rust-toolchain.toml
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          [ -n "$channel" ] || { echo "::error::no channel in rust-toolchain.toml"; exit 1; }
+          rustup toolchain install "$channel" --profile minimal
+          rustc --version
+          cargo --version
+
+      - name: cargo build --release (tachyon-test-validator, solana, solana-keygen)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        working-directory: tachyon-src
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          cargo build --release -j "$(nproc)" \
+            -p agave-validator --bin tachyon-test-validator \
+            -p solana-cli --bin solana \
+            -p solana-keygen --bin solana-keygen
+          echo "build took $(( ($(date +%s) - start) / 60 )) min on $(nproc) cores"
+          df -h /
+          mkdir -p ../tachyon-bin
+          cp target/release/tachyon-test-validator target/release/solana target/release/solana-keygen ../tachyon-bin/
+
+      - name: Versions and hashes of the binaries
+        run: |
+          set -euo pipefail
+          cd tachyon-bin
+          ./tachyon-test-validator --version
+          ./solana --version
+          ./solana-keygen --version
+          ./solana --version | grep -q "src:${TACHYON_COMMIT:0:8}" \
+            || echo "::warning::'solana --version' does not name src:${TACHYON_COMMIT:0:8}"
+          sha256sum tachyon-test-validator solana solana-keygen | tee SHA256SUMS
+
+      - name: Upload the Tachyon binaries (for the rehearsal job)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tachyon-binaries
+          path: tachyon-bin/
+          if-no-files-found: error
+          retention-days: 7
+
+  rehearsal:
+    name: Mainnet-fork rehearsal 8.6 on Tachyon
+    needs: [s2, tachyon]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TACHYON_TAG: ${{ inputs.tachyon_tag }}
+      TACHYON_COMMIT: ${{ inputs.tachyon_commit }}
+      MODES: ${{ inputs.modes }}
+      CACHE_HIT: ${{ needs.tachyon.outputs.cache-hit == 'true' && 'yes' || 'no' }}
+    steps:
+      # tests/mainnet-fork.sh and tests/fork-rehearsal.mjs of the dispatched branch (identical to the build commit's on main)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Cache the Solana toolchain (Agave install + platform tools)
+        id: solana-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.local/share/solana/install
+            ~/.cache/solana
+          key: solana-${{ runner.os }}-${{ env.SOLANA_VERSION }}
+
+      - name: Install Agave solana-cli ${{ env.SOLANA_VERSION }}
+        if: steps.solana-cache.outputs.cache-hit != 'true'
+        run: sh -c "$(curl -sSfL --retry 3 "https://release.anza.xyz/v${SOLANA_VERSION}/install")"
+
+      - name: Add the Solana toolchain to PATH
+        run: echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Download the S2 binary
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: s2-binary
+          path: ${{ runner.temp }}/s2
+
+      - name: Download the Tachyon binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tachyon-binaries
+          path: ${{ runner.temp }}/tachyon-bin
+
+      # the shim directory goes on PATH after Agave's, so it comes first: shim, then Agave 3.1.11, then cargo
+      - name: Binaries, IDL and the solana-test-validator shim
+        run: |
+          set -euo pipefail
+          tb="$RUNNER_TEMP/tachyon-bin"
+          chmod +x "$tb/tachyon-test-validator" "$tb/solana" "$tb/solana-keygen"
+          (cd "$tb" && sha256sum -c SHA256SUMS)
+          so="$RUNNER_TEMP/s2/moon_forge.s2.so"
+          sum=$(sha256sum "$so" | cut -d' ' -f1)
+          [ "$sum" = "$S2_SHA256" ] && [ "$(stat -c %s "$so")" = "$S2_BYTES" ] \
+            || { echo "::error::downloaded S2 binary has sha256 $sum"; exit 1; }
+          mkdir -p target/idl
+          cp "$RUNNER_TEMP/s2/moon_forge.json" target/idl/moon_forge.json
+          [ "$(sha256sum target/idl/moon_forge.json | cut -d' ' -f1)" = "$IDL_SHA256" ] || { echo "::error::IDL sha256 mismatch"; exit 1; }
+          shim="$RUNNER_TEMP/tachyon-shim"
+          mkdir -p "$shim"
+          {
+            echo '#!/usr/bin/env bash'
+            echo "REL='$tb'"
+            cat <<'EOF'
+          # solana-test-validator -> Tachyon's tachyon-test-validator, feature mode from MF_TACHYON_FEATURES:
+          #   x1-mainnet  --url <X1 mainnet> --clone-feature-set: every feature not active on X1 mainnet is off in genesis
+          #   x1-file     one --deactivate-feature per id in MF_TACHYON_DEACTIVATE_FILE (first column; lines with # skipped)
+          # Both act only when a new ledger is created (tests/mainnet-fork.sh starts with --reset).
+          MODE="${MF_TACHYON_FEATURES:-x1-mainnet}"
+          extra=()
+          case "$MODE" in
+            x1-mainnet) extra=(--url "${X1_FEATURE_RPC:-https://rpc.mainnet.x1.xyz}" --clone-feature-set) ;;
+            x1-file)
+              [ -f "${MF_TACHYON_DEACTIVATE_FILE:-}" ] || { echo "tachyon shim: MF_TACHYON_DEACTIVATE_FILE not set or missing" >&2; exit 2; }
+              while read -r id _; do
+                case "$id" in ''|\#*) continue ;; esac
+                extra+=(--deactivate-feature "$id")
+              done < "$MF_TACHYON_DEACTIVATE_FILE" ;;
+            *) echo "tachyon shim: unknown MF_TACHYON_FEATURES=$MODE (x1-mainnet | x1-file)" >&2; exit 2 ;;
+          esac
+          echo "tachyon shim: $REL/tachyon-test-validator, features=$MODE (${#extra[@]} extra args)" >&2
+          exec "$REL/tachyon-test-validator" "${extra[@]}" "$@"
+          EOF
+          } > "$shim/solana-test-validator"
+          chmod +x "$shim/solana-test-validator"
+          echo "$shim" >> "$GITHUB_PATH"
+          echo "TACHYON_BIN=$tb" >> "$GITHUB_ENV"
+          echo "S2_SO=$so" >> "$GITHUB_ENV"
+
+      - name: Toolchain versions (the shim, Agave's solana, the Tachyon CLI)
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          [ "$(command -v solana-test-validator)" = "$RUNNER_TEMP/tachyon-shim/solana-test-validator" ] \
+            || { echo "::error::PATH does not pick the shim: $(command -v solana-test-validator)"; exit 1; }
+          [ "$(command -v solana)" = "$HOME/.local/share/solana/install/active_release/bin/solana" ] \
+            || { echo "::error::PATH does not pick Agave's solana: $(command -v solana)"; exit 1; }
+          {
+            echo "tachyon CLI: $("$TACHYON_BIN/solana" --version)"
+            echo "tachyon test validator: $("$TACHYON_BIN/tachyon-test-validator" --version)"
+            echo "agave CLI (used by tests/mainnet-fork.sh): $(solana --version)"
+            echo "agave keygen: $(solana-keygen --version)"
+            echo "node: $(node --version)"
+          } | tee ci-logs/versions.txt
+
+      # the CLI never falls back to a public cluster: every command of tests/mainnet-fork.sh names its URL anyway
+      - name: Default Solana keypair (throwaway) and a local default URL
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.config/solana
+          [ -f ~/.config/solana/id.json ] || solana-keygen new --no-bip39-passphrase --silent -o ~/.config/solana/id.json
+          solana config set -u http://127.0.0.1:8899 >/dev/null
+
+      - name: tests/ dependencies (lockfile)
+        working-directory: tests
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # x1-mainnet-inactive.txt: the ids not active on X1 mainnet now (what --clone-feature-set leaves off);
+      # x1-next-inactive.txt: the same minus the v4.1 gates (the deactivate list of mode x1-next).
+      - name: X1 mainnet feature lists (read-only RPC, Tachyon CLI)
+        run: |
+          set -euo pipefail
+          d=ci-logs/features
+          mkdir -p "$d"
+          sol="$TACHYON_BIN/solana"
+          got=no
+          for i in 1 2 3; do
+            if "$sol" feature status -u "$X1_RPC" --display-all --output json > "$d/x1-mainnet-features.json"; then got=yes; break; fi
+            echo "feature status attempt $i failed; retrying in 20 s"
+            sleep 20
+          done
+          [ "$got" = yes ] || { echo "::error::could not read X1 mainnet's feature status from $X1_RPC"; exit 1; }
+          {
+            echo "# read $(date -u +%FT%TZ) from $X1_RPC (read-only) with $("$sol" --version)"
+            echo "# cluster version: $("$sol" cluster-version -u "$X1_RPC" 2>&1 || true)"
+            "$sol" epoch-info -u "$X1_RPC" 2>&1 || true
+          } > "$d/x1-mainnet-cluster.txt"
+          cat "$d/x1-mainnet-cluster.txt"
+          node - "$d" <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const dir = process.argv[2];
+          const feats = JSON.parse(fs.readFileSync(path.join(dir, 'x1-mainnet-features.json'), 'utf8')).features || [];
+          if (!feats.length) { console.log('::error::empty feature list'); process.exit(1); }
+          const st = (f) => String(typeof f.status === 'string' ? f.status : Object.keys(f.status || {})[0] || '').toLowerCase();
+          const active = (f) => st(f).startsWith('active');
+          const desc = (f) => (f.description || '').replace(/\s+/g, ' ');
+          const line = (f) => `${f.id} ${st(f)} ${desc(f)}`;
+          const gates = process.env.V41_GATES.split(/\s+/).filter(Boolean);
+          const simd500 = process.env.SIMD_0500;
+          const byId = new Map(feats.map((f) => [f.id, f]));
+          const inactive = feats.filter((f) => !active(f));
+          const next = inactive.filter((f) => !gates.includes(f.id));
+          const write = (name, title, list) => fs.writeFileSync(path.join(dir, name),
+            `# ${title}; one per line: id status description\n` + list.map(line).join('\n') + '\n');
+          write('x1-mainnet-inactive.txt', 'ids not active on X1 mainnet', inactive);
+          write('x1-next-inactive.txt', 'ids not active on X1 mainnet, minus the v4.1 gates X1 announced', next);
+          const report = gates.map((g) => {
+            const f = byId.get(g);
+            if (!f) return `${g}  not in this release's feature list`;
+            return `${g}  ${active(f) ? `active since slot ${f.sinceSlot}` : st(f)}  ${desc(f)}`;
+          });
+          const s = byId.get(simd500);
+          report.push('', `SIMD-0500 ${simd500}  ${s ? (active(s) ? `ACTIVE since slot ${s.sinceSlot}` : st(s)) : "not in this release's feature list"}`);
+          fs.writeFileSync(path.join(dir, 'x1-v41-gates.txt'), report.join('\n') + '\n');
+          const counts = `X1 mainnet: ${feats.length - inactive.length} active / ${inactive.length} not active of ${feats.length} features; ` +
+            `x1-next turns on ${inactive.length - next.length} more and deactivates ${next.length}`;
+          fs.writeFileSync(path.join(dir, 'counts.txt'), counts + '\n');
+          console.log(counts);
+          console.log(report.join('\n'));
+          if (s && active(s)) {
+            console.log('::error::SIMD-0500 (disable SBPF v0-v2 deployment) is ACTIVE on X1 mainnet: the S2 binary is SBPF v0 and could not be deployed there; the upgrade cannot go ahead as built');
+            process.exit(1);
+          }
+          if (!s) console.log("::notice::SIMD-0500 is not in this release's feature list: nothing to keep off");
+          else if (!next.some((f) => f.id === simd500)) { console.log('::error::SIMD-0500 is missing from the x1-next deactivate list'); process.exit(1); }
+          else console.log('SIMD-0500 stays off in x1-next');
+          EOF
+
+      # One validator at a time: tests/mainnet-fork.sh stops its validator on exit; any leftover is killed and the ports
+      # must be free before the next mode. While a fork runs, a background reader waits for the validator and saves its
+      # feature set once (Tachyon CLI, read-only).
+      - name: Mainnet-fork rehearsal, one run per mode (tests/mainnet-fork.sh)
+        run: |
+          set -euo pipefail
+          set -f   # the modes are split on spaces, never globbed
+          d=ci-logs/features
+          : > ci-logs/results.txt
+          ports_free() {
+            local _
+            for _ in $(seq 1 60); do
+              (ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) | grep -qE ':(8899|9900) ' || return 0
+              sleep 1
+            done
+            return 1
+          }
+          read_local_features() {   # $1: output file
+            local _
+            for _ in $(seq 1 900); do
+              if "$TACHYON_BIN/solana" -u http://127.0.0.1:8899 cluster-version >/dev/null 2>&1; then
+                "$TACHYON_BIN/solana" feature status -u http://127.0.0.1:8899 --display-all --output json > "$1.part" 2>/dev/null \
+                  && mv "$1.part" "$1"
+                return 0
+              fi
+              sleep 2
+            done
+          }
+          failed=0
+          for m in $MODES; do
+            echo "::group::mode $m"
+            case "$m" in
+              x1-mainnet) fm=x1-mainnet; expect="$d/x1-mainnet-inactive.txt" ;;
+              x1-next) fm=x1-file; expect="$d/x1-next-inactive.txt" ;;
+              *) echo "::error::unknown mode $m"; failed=1; echo "::endgroup::"; continue ;;
+            esac
+            pkill -f tachyon-test-validator || true
+            ports_free || { echo "::error::ports 8899/9900 still busy before mode $m"; failed=1; echo "::endgroup::"; continue; }
+            fork_dir="$RUNNER_TEMP/fork-$m"
+            local_json="$d/local-$m.json"
+            rm -f "$local_json"
+            read_local_features "$local_json" &
+            reader=$!
+            start=$(date -u +%FT%TZ)
+            if MF_TACHYON_FEATURES="$fm" MF_TACHYON_DEACTIVATE_FILE="$PWD/$expect" X1_FEATURE_RPC="$X1_RPC" \
+               MAINNET_SO="$S2_SO" FORK_DIR="$fork_dir" bash tests/mainnet-fork.sh 2>&1 | tee "ci-logs/fork-$m.log"; then
+              rc=0
+            else
+              rc=$?
+            fi
+            kill "$reader" 2>/dev/null || true
+            wait "$reader" 2>/dev/null || true
+            pkill -f tachyon-test-validator || true
+            [ -f "$fork_dir/ledger/validator.log" ] && tail -n 20000 "$fork_dir/ledger/validator.log" > "ci-logs/validator-$m.log" || true
+            log_sum=$(sha256sum "ci-logs/fork-$m.log" | cut -d' ' -f1)
+            feat_ok=yes
+            if [ -s "$local_json" ]; then
+              if ! feat=$(node - "$local_json" "$expect" "$m" <<'EOF'
+          const fs = require('fs');
+          const [localFile, expectFile, mode] = process.argv.slice(2);
+          const feats = JSON.parse(fs.readFileSync(localFile, 'utf8')).features || [];
+          const st = (f) => String(typeof f.status === 'string' ? f.status : Object.keys(f.status || {})[0] || '').toLowerCase();
+          const off = new Set(feats.filter((f) => !st(f).startsWith('active')).map((f) => f.id));
+          const want = new Set(fs.readFileSync(expectFile, 'utf8').split('\n').map((l) => l.split(' ')[0]).filter((id) => id && !id.startsWith('#')));
+          const known = new Set(feats.map((f) => f.id));
+          const diff = [...known].filter((id) => off.has(id) !== want.has(id));
+          let hard = 0;
+          if (known.has(process.env.SIMD_0500) && !off.has(process.env.SIMD_0500)) { console.error('::error::SIMD-0500 is ACTIVE on the local validator'); hard = 1; }
+          if (mode === 'x1-next') for (const g of process.env.V41_GATES.split(/\s+/).filter(Boolean)) {
+            if (known.has(g) && off.has(g)) { console.error(`::error::v4.1 gate ${g} is not active on the local validator in mode x1-next`); hard = 1; }
+          }
+          if (diff.length) console.error(`::warning::mode ${mode}: ${diff.length} feature(s) differ from the expected set: ${diff.join(' ')}`);
+          console.log(`local validator ${feats.length - off.size} active / ${off.size} not active; ${diff.length} differ from the expected set`);
+          process.exit(hard);
+          EOF
+              ); then feat_ok=no; fi
+            else
+              feat="local feature set not captured (the validator did not answer in time)"
+            fi
+            echo "features: $feat"
+            if [ "$rc" -ne 0 ]; then result="FAIL (tests/mainnet-fork.sh exit $rc)"; failed=1
+            elif [ "$feat_ok" != yes ]; then result="FAIL (local feature set, see the errors above)"; failed=1
+            else result=PASS; fi
+            echo "$m: $result; started $start; log fork-$m.log sha256 $log_sum; $feat" | tee -a ci-logs/results.txt
+            echo "::endgroup::"
+          done
+          ports_free || echo "::warning::ports 8899/9900 still busy after the last mode"
+          exit "$failed"
+
+      # set -u only: the summary is written whatever failed before it
+      - name: Summary
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          n_modes=$(set -f; for m in $MODES; do echo "$m"; done | grep -c . || true)
+          n_pass=$(grep -c ': PASS;' ci-logs/results.txt 2>/dev/null || true)
+          if [ "${n_pass:-0}" -eq "$n_modes" ] && [ "$n_modes" -gt 0 ]; then overall=GREEN; else overall="NOT GREEN"; fi
+          {
+            echo "X1 runtime rehearsal: mainnet-fork 8.6 of the S2 binary on Tachyon"
+            echo "date (UTC): $(date -u +%FT%TZ)"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (ref $GITHUB_REF_NAME, commit $GITHUB_SHA)"
+            echo "tachyon: tag $TACHYON_TAG, commit $TACHYON_COMMIT (binaries from cache: $CACHE_HIT)"
+            cat ci-logs/versions.txt 2>/dev/null || echo "versions: not recorded"
+            if [ -f "${S2_SO:-}" ]; then
+              echo "S2 binary: tag $S2_TAG, $(stat -c %s "$S2_SO") B, sha256 $(sha256sum "$S2_SO" | cut -d' ' -f1)"
+            else
+              echo "S2 binary: not available"
+            fi
+            [ -f tests/fixtures/mpl_core.so ] && echo "Core binary dumped from X1 mainnet: sha256 $(sha256sum tests/fixtures/mpl_core.so | cut -d' ' -f1)"
+            cat ci-logs/features/counts.txt 2>/dev/null || echo "X1 mainnet feature status: not read"
+            echo "modes: $MODES"
+            cat ci-logs/results.txt 2>/dev/null || true
+            echo "overall: $overall ($n_pass of $n_modes modes passed)"
+          } > ci-logs/summary.txt
+          cat ci-logs/summary.txt
+          { echo '```'; cat ci-logs/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs, feature lists and summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: x1-runtime-rehearsal
+          path: ci-logs/
+          if-no-files-found: ignore
+          retention-days: 90
