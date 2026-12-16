@@ -217,7 +217,7 @@ share        = score × budget / total_score               (Forge Drops included
                         {' '}{P.epochBudgetBps / 100}% of the free pool and by total_score × rate_cap, at least {P.minEpochIntervalDays} days apart, with every input published and
                         hash-committed so anyone can recompute it. A dishonest oracle could still direct up to that budget to false burns; the verifier would show the mismatch.
                     </li>
-                    <li><strong className="text-white">Upgrade authority</strong>: held by the architect wallet during the public test period; to be burned {INTERIM.freezeWhen}. Until then it can replace the program code. Its live value is on the Transparency page.</li>
+                    <li><strong className="text-white">Upgrade authority</strong>: held by the deploy key DGeGqSjsdWK385DmFYmy2ZKpoebEur3ZQrSiVPn6Ah7X since the final upgrade (2026-12-16); to be burned {INTERIM.freezeWhen}. Until then it can replace the program code. Its live value is on the Transparency page.</li>
                     <li><strong className="text-white">Keeper</strong>: permissionless; anyone can run it; it only triggers outcomes already determined. Runs can be delayed.</li>
                     <li><strong className="text-white">Architect key</strong>: its only privileged program action is setting the airdrop root once.</li>
                     <li><strong className="text-white">Session keys</strong>: house games only; they can never withdraw or enter Jackpot, Burn Lottery, Duels, Moon Wars or Predictions.</li>

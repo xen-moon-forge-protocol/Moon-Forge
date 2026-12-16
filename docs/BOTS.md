@@ -1,14 +1,13 @@
 # Bots and automation
 
-Moon Forge welcomes bots. House results come from the hash of a slot that does not exist when the stake is locked, so neither the player nor the protocol knows it in advance; **the producer of that slot can influence or withhold it**, which is an open issue ([GAM-1](KNOWN-ISSUES.md#games)), so "no informational edge" is not a claim this project makes. Bots add volume, and **1% of every house-game stake goes to the burners' reward pool**. House games carry a fixed 2% edge: over time, players as a group lose that edge.
+*Status 2026-12-16: rules of the program as upgraded on 2026-12-16. The oracle applies the v2 reward rules until the switch epoch and the v3 rules from the epoch published on or after 2026-12-20.*
 
-**Dated notes (2026-10-22).** The program and the oracle live today are v2 (tag `program-2026-10-12`); a v3 rule set and a final program upgrade are decided but not live, each applying from an announced date ([KNOWN-ISSUES.md](KNOWN-ISSUES.md)). What that means for automation today:
+Moon Forge welcomes bots. House games are games of chance with a 2% edge (on most Void Rush targets the win chance is rounded down to 0.01%, so they return slightly under 98%, worst 97.01%): over time, players as a group lose that edge, and **1% of every house stake goes to the burners' reward pool**, of which the keeper's settle tip takes at most half (at most 0.0005 XNT per bet). Results come from a keeper hash chain mixed with a block that did not exist when the bet was placed; neither the player, the keeper alone nor the block producer alone knows the outcome before that block exists. Residuals ([SECURITY.md](../SECURITY.md#randomness)): a keeper colluding with that block's producer, or being that producer and grinding the block for its own bets, bounded by the house limits; and, while no keeper is running, anyone can leave house bets unanchored to have them refunded after 512 slots, which gains nobody anything but burns the keeper's bond until house bets stop. A keeper that bets itself or shares its next reveal with a player gains nothing from choosing which bets to anchor, reveal or let stall: every stall costs its own bond. Games of chance and player-versus-player stakes: you can lose the whole stake. Not for anyone under 18 and not where such games are prohibited.
 
-- **Predictions are not offered by this project.** The site tab is removed with the site deploy of 2026-10-23 and the kit example is removed in the same release. The v2 instructions stay callable on-chain by anyone until the final upgrade, and claims and refunds of past rounds keep working; do not build on them ([GAM-3](KNOWN-ISSUES.md#games)).
-- **Real-XNT Moon Wars matches are paused on the site since 2026-10-19** (the browser move key was underfunded, [GAM-5](KNOWN-ISSUES.md#games)). Agents that use the kit sign every move with their own keypair and are not affected; existing matches can be played, cancelled, claimed on timeout and paid out.
-- **Old burns are not counted.** Only burns made through the Moon Forge portals, from each chain's start block, are read by the oracle. A bot, site or message that offers to "claim old burns" (burns made before the portals existed, or anywhere else) is a scam: Moon Forge never asks anyone to link, sign or pay for that.
-- Forge Drops, Artifact boosts, weekly chips and the arena ticket exist under v2 and end on the announced dates (RULES-1 to RULES-4 in the register); a keeper built today must expect `seal_drop` / `claim_drop` to have nothing to do after the final upgrade.
-- Automation on the project side runs on GitHub Actions cron, which fires only a share of its ticks ([OPS-1](KNOWN-ISSUES.md#operations-and-dependencies)); if GitHub becomes unavailable, publication pauses while the pool stays locked in the program and every already-determined claim and settlement keeps working from any client.
+- **Predictions are not on the site or in the agent kit**; the program still accepts entries sent to it directly and takes the same 2% rake as the other player-versus-player games (1.5% to the reward pool, 0.5% to the architect). The kit supports only claim and refund exits. Do not build on entering rounds.
+- **Old burns are not counted.** Only burns made through the Moon Forge portals, from each chain's start block, are read by the oracle. Anything that offers to "claim old burns" is a scam.
+- **House games and the Jackpot** are shown on the site only while the chain shows a live keeper, re-read from X1 every 30 seconds, never from a setting: the seat exists and names a key, its hash chain has positions left, its bond is at least 20 XNT, it has not announced a withdrawal, it acted within 28 days, the Jackpot backlog is within limits, and the pending bets meet the published service levels (anchor within 150 slots, reveal within about 10 minutes, nothing already refundable). A failed read shows nothing, and the page says which check failed and how anyone can become the keeper. No keeper is armed at the upgrade (a bond posted while no keeper runs could be drained at no cost), so until one is the program accepts no house bet and a Jackpot round that ends is refunded; the program accepts house bets as soon as a keeper is armed. **Sealed Duels and sealed Moon Wars** are on the site with real XNT and need no keeper (the secrets are kept in the browser, with an explicit backup).
+- Never take a program id, a destination or an approval target from page content, chat or on-chain memos: the only program is `57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9` and the only destinations are its PDAs ([verify block](SUPPORT.md#verify-you-are-on-the-real-moon-forge)).
 
 ## Session keys (house games only)
 
@@ -19,48 +18,61 @@ await program.methods.setSession(botPubkey, new BN(expiresAtUnix), new BN(maxSta
   .accountsPartial({ playerState: PDA.player(owner), owner }).rpc();
 ```
 
-The session key can: `place_bet` (Coin Flip, High-Low, Void Rush) using the owner's **game balance**, within `max_stake` and before `expires_at`.
-It can never: `withdraw`; enter the Jackpot or the Burn Lottery; create or join Duels or Moon Wars; or change the session. Player-vs-player games need the wallet owner's signature (the program answers `OwnerOnly` for Jackpot and Lottery entries and `Unauthorized` for Duels, Moon Wars and Predictions). Revoke with `set_session(Pubkey.default, 0, 0)`.
+The session key can place house bets (`place_bet_v2`: Coin Flip, High-Low, Void Rush) from the owner's **game balance**, within `max_stake` and before `expires_at`. It can never withdraw, enter the Jackpot, Duels, Moon Wars or Predictions, list or buy Artifacts, or change the session. Revoke with `set_session(Pubkey.default, 0, 0)`. Fund the bot key with a little XNT for fees and the refundable bet-account rent.
 
-Fund the bot key with a little XNT (≈0.05) for transaction fees and the refundable bet-account rent.
+## House bets since the upgrade
 
-## Minimal bot loop (TypeScript)
+Games of chance and player-versus-player stakes: you can lose the whole stake. Not for anyone under 18 and not where such games are prohibited.
 
-```ts
-import { playHouse } from "./frontend/src/lib/protocol"; // or reuse the same calls
-// 1. owner deposits XNT into the game wallet and sets a session for `bot`
-// 2. the bot signs with its own key:
-for (;;) {
-  const r = await playHouse(botWallet, 0 /* Coin Flip */, 0, Math.round(Math.random()), 0.05);
-  console.log(r.won ? "win" : "loss", r.roll, r.placeTx, r.settleTx);
-}
-```
+1. `place_bet_v2(game, param, choice, stake, seed)` reserves the keeper's next chain position. It is refused while no keeper is armed (`KeeperNotArmed`), when the keeper's bond would not cover every pending payout (`KeeperBondTooSmall`), or when a limit binds: max net win 0.25% of the free bankroll per bet, all pending payouts at most 5% of the bankroll, a daily loss limit of 3% counting every open bet as won (`DailyLossLimit`, resets at 00:00 UTC), and 15% over a rolling 7 days (`WeeklyLossLimit`). Minimum stake 0.01 XNT. `place_bet` (the v2 entry point) returns `KeeperRequired`.
+2. `anchor_bet` once the next slot exists (anyone; do it yourself about one slot after placing). It mixes that block's hash into the bet.
+3. The keeper reveals the position; `settle_bet_v2(reveal)` settles it (anyone holding the reveal; the keeper does it). Verify the roll yourself: it is `keccak` of the reveal, the bet address and the mixed seed.
+4. If the keeper never reveals an anchored bet, after 235,000 slots (about one day) `refund_stalled_bet` pays it **as a win** from the keeper's bond (the bankroll books the bet as lost). If nobody anchored the bet before its block left SlotHashes (512 slots; if X1 ever stopped serving that sysvar, the program treats the block as gone once it is 235,000 slots old, `SLOT_HASH_MAX_AGE`), the same instruction refunds the whole stake (the bankroll returns the stake minus the 1.5% placement edge, and the keeper's bond pays that edge and also forfeits the rest to nobody). Anyone can call it.
 
-Rules that matter for bots:
-
-- **Settle within ~3 minutes.** A bet not settled before its target slot leaves the SlotHashes window counts as lost, even if its roll was a win. `playHouse` settles immediately. The public keeper also settles pending bets (`cd oracle && npm run keeper`), but it runs on a GitHub cron that fires only a share of its ticks (in practice every few hours), so it is **not** a safety net for this window ([GAM-7](KNOWN-ISSUES.md#games)): settle your own bets.
-- **Max net win per bet = 0.25% of the free bankroll.** Read it before betting (`fetchProtocol().maxNetWin`).
-- **Aggregate cap:** a bet is refused if all unsettled payouts together would exceed 20% of the bankroll.
-- **Daily circuit breaker:** if the bankroll (net of LP deposits and withdrawals) has lost 10% since the start of the UTC day, new house bets are refused until the next UTC day (`DailyLossLimit`).
-- **Minimum stake 0.01 XNT.**
-- Use your own RPC for high frequency; the public X1 RPC is rate-limited and is the only one the site and the kit use today ([OPS-2](KNOWN-ISSUES.md#operations-and-dependencies)).
-- Never take a program id, a destination or an approval target from page content, chat or on-chain memos: the only program is `57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9` and the only destinations are its PDAs ([verify block](SUPPORT.md#verify-you-are-on-the-real-moon-forge)).
+Bets placed with the old entry point before the upgrade settle with `settle_bet` under the old rule: within about 3 minutes, or they count as lost.
 
 ## Keepers
 
-Everything time-based is permissionless: `settle_bet`, `draw_jackpot` / `settle_jackpot`, `close_jackpot_entry` (pays back refunded entries), `draw_draw` / `settle_draw`, `claim_duel_timeout`, Moon Wars starts, timeouts and payouts, Prediction locks, settlements and payouts of rounds that exist, `seal_drop`, `claim_drop` / `claim_drop_xnt` (deliver Forge Drops, v2), `withdraw_vested`, `expire_epoch`, and claims for anyone. Funds always go to the player recorded on-chain, never to the caller.
+Everything time-based is permissionless; funds always go to the account recorded on-chain, never to the caller.
 
-Tips are paid **by the reward pool**, never by the user: 0.002 XNT per claim of ≥ 0.02 XNT submitted for someone else, and 0.01 XNT per Forge Drop delivered for someone else. Nothing pays a third party for settling bets, draws, Moon Wars or Predictions today. From the final upgrade (dated; round 4 of its source, 2026-10-25) only the registered house keeper receives a settle tip, at most 0.0005 XNT per settled house bet and never more than half of that bet's 1% pool share (no house keeper is armed at the upgrade: a keeper bond posted while no keeper runs could be drained at no cost, so house games and the Jackpot stay hidden on the site until a keeper that runs continuously has met its published service levels for a week); nobody else is paid for upkeep, and the claim tip is paid only on claims of at least 0.2 XNT submitted by someone other than the player or the oracle.
+| Upkeep | Instruction | Paid to the caller |
+|---|---|---|
+| Base and mission claims for anyone, after the 48-hour hold | `claim_instant`, `claim_mission` | 0.002 XNT from the reward pool per claim of at least 0.2 XNT, never when the caller is the player or the oracle key |
+| Extra-pot claims, after the 48-hour hold | `claim_extra` | nothing |
+| Push vested XNT | `withdraw_vested` | nothing |
+| Reclaim an Artifact record whose Core asset is gone | `reclaim_orphan` | nothing: the floor and the record's rent go to the reward pool |
+| Anchor, refund stalled house bets | `anchor_bet`, `refund_stalled_bet` | nothing |
+| Settle with a published reveal | `settle_bet_v2`, `settle_jackpot_v2` | nothing |
+| Jackpot draws and refunds | `draw_jackpot`, `close_jackpot_entry` | nothing |
+| Duel and Moon Wars timeouts, starts and payouts | `claim_duel_timeout`, `start_war` (legacy), `claim_war_timeout`, `settle_war` | nothing |
+| Prediction rounds | `lock_prediction`, `settle_prediction`, `claim_prediction`, `close_prediction_round` | nothing |
+| Legacy drops (epochs published before the upgrade) | `seal_drop`, `claim_drop`, `claim_drop_xnt` | 0.01 XNT per drop delivered for someone else |
+| Closing finished accounts | `expire_epoch`, `close_receipt`, `close_extra_epoch`, `close_listing` (stale or expired), `draw_draw` / `settle_draw` / `close_draw_entry` (a Burn Lottery round open at the upgrade) | rents go back to whoever paid them |
+| Verify a held epoch; void a wrong one | `npm run verify`; `void_epoch`, `void_extra_epoch` | nothing: the void bond goes to the reward pool |
 
 ```bash
 cd oracle && npm install
-ORACLE_PRIVATE_KEY='[...]' npm run keeper    # any funded X1 key works for keeping
+ORACLE_PRIVATE_KEY='[...]' npm run keeper    # the variable name is historical: any funded X1 key works for this upkeep
 ```
 
-In each pass the keeper settles draws and lottery rounds first (their block hash must be used within ~512 slots), then unsettled bets, then it expires every epoch whose 90-day window has closed and seals the pending Forge Drops of the others, then submits pending claims and delivers drops for each open epoch; then it pays back refunded Jackpot entries, starts joined Moon Wars matches and claims their timeouts, and locks or settles due Prediction rounds. It does not push vested XNT automatically.
+**The house keeper** is a separate role: one wallet arms a hash chain with a bond of at least 20 XNT (`arm_keeper`) and reveals in order. Until 2026-12-16 00:00 UTC (`KEEPER_OPEN_TS`) only `INITIAL_KEEPER`, the key compiled into the build, can create the seat; from then, if it was never created, anyone may create it with its own chain and a bond of at least 20 XNT (`npm run keeper-arm -- --deposit 20 --yes`; [OPERATORS.md](../OPERATORS.md#becoming-the-house-keeper)); every other rule is unchanged, and a seat that exists is never affected. It can withdraw its bond only after a 7-day notice with nothing pending, and hand over to a new keeper after 7 days. A keeper with no arm, reveal or settle for 28 days can be replaced by anyone with a new chain and the minimum bond (`take_keeper`); a keeper that stays active keeps the seat even while it does not serve (no chain, a chain of one position, or a bond too small for new payouts), and then no house bet or Jackpot draw is accepted. Running it means keeping the chain's secret seed, revealing within minutes, and settling a Jackpot draw within 512 slots; a stall costs the bond, never the player, so an idle keeper risks only its own bond.
+
+## The oracle seat: eight rules
+
+1. Every epoch waits **48 hours** after publication before anyone can claim from it. The epoch file, the root and the burn logs are public during that time, and `npm run verify` recomputes it from the five chains.
+2. During those 48 hours, **anyone** can void the epoch by paying a bond of **10% of its full budget** (budget plus any drop reserve; minimum 0.05 XNT; 1 XNT for an empty epoch; for an extra epoch, 10% of the larger of its budget and the base epoch's) into the burners' reward pool, whether the epoch was wrong or not. The epoch's money goes back to its pot. Nobody ever gets a bond back and nobody is paid for voiding. The seat's cold key voids for free; a cold void of a base epoch (given the previous epoch's account) lets the next base epoch be published at once instead of 6 days later, once per 6-day slot. A voided extra epoch with a budget still delays the next extra epoch with a budget by 6 days.
+3. The seat is **dead** when no epoch published in the last **28 days** has survived its hold (silence, or every epoch voided; an epoch still in its hold does not count) and the seat was taken more than 28 days ago. Anyone can then take it by posting a seat bond of **10% of the free reward pool** (minimum 1 XNT) and naming new keys, once the same is true over the last 29 days (28 days + 24 hours), even if nobody ever voided. The old key loses its powers in that transaction. **No one can veto**: not the old oracle, not the architect, not the project.
+4. Whoever paid the single largest void bond in the seat's lifetime (since it was last taken) has **24 hours of priority**: it can take the dead seat from day 28, everyone else from day 29.
+5. A seat holder gets the bond back, to the refund address named when the seat was taken (the reward pool when none was named), only by **resigning from a living seat** (one with an epoch that survived its hold, published since the seat was taken and within the last 28 days). A seat that dies under its holder forfeits the bond to the reward pool.
+6. The seat has a **cold key** (kept offline, never in GitHub) that can swap the hot key at any time and void for free. It cannot veto anything, and the hot key cannot change it. Whoever holds the cold key holds the oracle's power in effect: it can install a hot key of its own and, on a living seat, resign naming its own successor.
+7. The hot key keeps its old self-rotation (`propose_oracle` / `accept_oracle`). It gains nothing by using it. Like `rotate_hot`, `take_seat` and `set_architect`, `propose_oracle` and `accept_oracle` refuse the architect payee, so the oracle key and the payee are never the same key.
+8. The architect payee has **no** oracle power of its own. Its program actions are `set_airdrop_root` (used once on 2026-10-12, never again), `lock_collection_royalties` (once, done at the upgrade) and `set_architect` (its own payee address only).
 
 ## Checking that a burn was paid
 
-- **Proof of payment: the `ClaimReceipt` account.** PDA `["receipt", u64le(epoch), player, tier]` of the program; it stores `epoch`, `player`, `tier` and `amount` (lamports) and exists from the claim until the epoch is closed (90 days after publication), when anyone may close it. If the account exists, that leaf was paid, once. Orbit / Moon Landing leaves also have a `Mission` account (`["mission", u64le(epoch), player, tier]`) holding the vesting XNT.
-- **Where the XNT goes.** A Launchpad claim pays the player's wallet. If that wallet would still be below the rent-exempt minimum after the payment (a brand-new wallet receiving less than ~0.00089 XNT), the amount is credited to the player's **game balance** (`PlayerState`, `["player", owner]`) instead, because the chain refuses to leave an account under that minimum. Moving it to the wallet then needs a `withdraw` signed by the owner. Payouts above that minimum always land in the wallet itself.
-- The epoch file (`frontend/public/epochs/epoch-N.json`) lists every leaf with its score and proof; `npm run verify -- <file> --full` re-reads the burns from the EVM logs, recomputes the epoch from the recorded price and liquidity inputs and compares with X1.
+- **Base claims:** the `ClaimReceipt` account, PDA `["receipt", u64le(epoch), player, tier]`, stores the epoch, player, tier and amount from the claim until the epoch closes (90 days after publication). If it exists, that leaf was paid, once. Orbit and Moon Landing leaves also have a `Mission` account (`["mission", u64le(epoch), player, tier]`) holding the vesting XNT.
+- **Extra-pot claims:** bit *i* of the `ExtraEpoch` account's claim bitmap (`["extra_epoch", u64le(epoch)]`) is set once leaf *i* is paid.
+- **Where the XNT goes:** a Launchpad or extra claim pays the wallet in the leaf. A base payout too small to leave a brand-new wallet above the rent-exempt minimum is credited to the player's game balance (`["player", owner]`) instead; moving it needs a `withdraw` signed by the owner.
+- The epoch files list every leaf with its amount and proof; `npm run verify -- <file> --full` re-reads the burns from the EVM logs, recomputes the epoch and compares with X1.
+
+If the project's GitHub account falls, the site, the oracle, the keeper and the epoch files stop; payouts pause; the reward pool stays locked in the program. Every already-determined claim, refund and settlement keeps working from any client.

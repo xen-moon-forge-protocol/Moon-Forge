@@ -1,7 +1,8 @@
 /**
- * Facts AFTER THE FINAL UPGRADE (rules 3). Shown only when rules detection reads 3 (src/v3/detect.ts); the live facts
- * (src/facts.ts, rules 2) are untouched until then. The static texts (prerender, llms.txt, llms-full.txt, JSON-LD) are
- * regenerated from these at the S7 event (scripts/prerender.mjs --facts=s7, which refuses while S7_PROGRAM_TAG is null).
+ * Facts AFTER THE FINAL UPGRADE (rules 3). The React pages show them when rules detection reads 3 (src/v3/detect.ts).
+ * The static texts (prerender, llms.txt, llms-full.txt, JSON-LD) are not generated from this file: at S7 the release edits
+ * src/facts.ts directly to the S7 facts (it reuses some of the texts below) and runs scripts/prerender.mjs --write-public.
+ * The two constants below are set for that release and feed the React pages.
  *
  * Every number mirrors src/v3/constants.ts (itself checked against programs/moon-forge/src/constants.rs by the tests).
  * Wording: docs/WORDING.md (no earn/yield/profit/guarantee/invest; the rebate is tied to the holder’s own burns, not promised,
@@ -9,10 +10,10 @@
  */
 import { ARTIFACT_PRICE, FORGE_SPLIT_PCT, JACKPOT_MAX_POT, KEEPER_BOND_MIN, KEEPER_SETTLE_TIP, MARKET_MIN_PRICE, MIN_PRICE_BPS, XNT } from './constants';
 
-/** Filled at S7 with the git tag of the deployed source (the upgrade transaction is cited in UPGRADE-2026-11.md). */
-export const S7_PROGRAM_TAG: string | null = null;
-/** Filled at S7: the date the upgrade transaction landed (YYYY-MM-DD, UTC). */
-export const S7_VALID_FROM: string | null = null;
+/** The git tag of the deployed source (the upgrade transaction is cited in UPGRADE-2026-11.md). */
+export const S7_PROGRAM_TAG: string | null = 'program-2026-11-25';
+/** The date the upgrade transaction landed (YYYY-MM-DD, UTC). */
+export const S7_VALID_FROM: string | null = '2026-12-16';
 
 const xnt = (l: bigint, digits = 2) => (Number(l) / Number(XNT)).toLocaleString('en-US', { maximumFractionDigits: digits });
 const minOf = (t: number) => xnt((ARTIFACT_PRICE[t] * MIN_PRICE_BPS[t]) / 10_000n);

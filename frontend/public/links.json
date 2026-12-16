@@ -35,8 +35,8 @@
     "collection": "7Re1n5DsnvyJnDTiaaZZ1f9G9REPRwb2Br7SYVYCfpzK",
     "portal": "0x7b00f314aB48D223bee567181CA89c65126Bf6E9",
     "portalChains": ["base", "optimism", "polygon", "bsc", "avalanche"],
-    "release": "program-2026-10-12",
-    "releaseUrl": "https://github.com/xen-moon-forge-protocol/Moon-Forge/releases/tag/program-2026-10-12"
+    "release": "program-2026-11-25",
+    "releaseUrl": "https://github.com/xen-moon-forge-protocol/Moon-Forge/releases/tag/program-2026-11-25"
   },
   "privacy": {
     "sentence": "A burn links your EVM address and your X1 address in a public, permanent on-chain record. This site keeps no accounts, cookies, analytics or logs; the services it reads from see your IP address and, for wallet reads, the address you connect.",

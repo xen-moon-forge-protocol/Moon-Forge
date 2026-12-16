@@ -117,12 +117,12 @@ export default function StartPage() {
                 <div className="font-bold text-white mb-1">What is changing ({DATED})</div>
                 <ul className="list-disc list-inside space-y-1 text-xs">
                     <li>
-                        <strong>Oracle rules change</strong>, {INTERIM.rulesChangeWhen}. Until that date every burn is scored under the current rules described on this page
-                        (linear shares, Artifact boost, Forge Drops). What replaces them is already published: see the quick answers below and How Moon Forge works.
+                        <strong>Oracle rules change</strong>, {INTERIM.rulesChangeWhen}. Burns made since the last v2 publication (2026-10-18 01:38 UTC) are paid by that epoch under the v3 rules; the v2 rules
+                        (linear shares, Artifact boost, Forge Drops) are not used again. The v3 rules are published: see the quick answers below and How Moon Forge works.
                     </li>
                     <li>
-                        <strong>Final program upgrade</strong>, {INTERIM.upgradeWhen}. The upgrade key is to be burned {INTERIM.freezeWhen}. Until then forging Artifacts and the Genesis claim
-                        are paused on this site (recycling works), and the current Artifact rules (split, weekly chips, arena ticket) stay live.
+                        <strong>Final program upgrade</strong>, {INTERIM.upgradeWhen}. The upgrade key is to be burned {INTERIM.freezeWhen}. Forging Artifacts and the Genesis claim
+                        are open again on this site; the upgraded program's Artifact rules (split, extra pot, no chips, no arena ticket) are live.
                     </li>
                     <li>
                         <strong>Already decided:</strong> only the five live portal chains ({live.map((c) => c.name).join(', ')}) are supported; burns made before Moon Forge or
@@ -347,9 +347,9 @@ export default function StartPage() {
                 <Check state="ok" title="No token, no presale, no team allocation">
                     There is no token. The only thing sold here is an Artifact, sold by the program itself at a public price ({FORGE_SPLIT.architectPct}% of it to the architect; forging is paused on this site until the final upgrade). The program can only pay what is in its vaults, within the limits above.
                 </Check>
-                <Check state={authority ? 'warn' : 'ok'} title={authority ? 'The program can still be upgraded (one final upgrade is planned)' : 'The program can no longer be upgraded'}>
+                <Check state={authority ? 'warn' : 'ok'} title={authority ? 'The program can still be upgraded until the freeze (the final upgrade is live)' : 'The program can no longer be upgraded'}>
                     {authority
-                        ? <>Upgrade authority: <AddrLink address={authority} />{authority.equals(ARCHITECT) ? ' (the architect wallet)' : ''}. One final upgrade is planned ({INTERIM.upgradeWhen}); the authority is to be burned {INTERIM.freezeWhen}, and this line turns green on its own when it is. Program <a className="text-forge-orange hover:underline" href={explorerAddress(PROGRAM_ID)} target="_blank" rel="noopener noreferrer">on the explorer</a>.</>
+                        ? <>Upgrade authority: <AddrLink address={authority} />{authority.equals(ARCHITECT) ? ' (the architect wallet)' : authority.toBase58() === 'DGeGqSjsdWK385DmFYmy2ZKpoebEur3ZQrSiVPn6Ah7X' ? ' (the deploy key)' : ''}. The final upgrade is {INTERIM.upgradeWhen}; the authority is to be burned {INTERIM.freezeWhen}, and this line turns green on its own when it is. Program <a className="text-forge-orange hover:underline" href={explorerAddress(PROGRAM_ID)} target="_blank" rel="noopener noreferrer">on the explorer</a>.</>
                         : upg.data ? 'The upgrade authority has been burned: the code on-chain is final.' : 'Reading the program account…'}
                 </Check>
                 <Check state="no" title="No third-party audit yet">

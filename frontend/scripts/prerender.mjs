@@ -129,7 +129,7 @@ const rulesLine = (F) => `<p class="muted">Rules described: program tag ${esc(F.
 
 function bodyHome(F) {
     return `<h1>Moon Forge</h1><p><strong>${esc(F.identity.tagline)}</strong></p><p>${esc(F.identity.description)}</p>
-${section('How it works', `<ol>${li(['Burn XEN on a supported chain through the Moon Forge portal (approval for the exact amount, then the burn; XEN’s own burn runs).', 'Every Sunday 00:00 UTC the oracle values the week’s burns at each chain’s market price and publishes the epoch on X1 with its full data file.', 'Claim: permissionless; the public keeper usually submits it for you.', 'Receive XNT on X1: Launchpad at claim, Orbit over 45 days, Moon Landing over 180 days.'])}</ol>`)}
+${section('How it works', `<ol>${li(['Burn XEN on a supported chain through the Moon Forge portal (approval for the exact amount, then the burn; XEN’s own burn runs).', 'Every week (scheduled Sunday 00:00 UTC, often later) the oracle values the week’s burns at each chain’s market price and publishes the epoch on X1 with its full data file.', 'Claim: permissionless, 48 hours after publication; the project’s keeper usually submits it for you.', 'Receive XNT on X1: Launchpad at claim, Orbit over 45 days, Moon Landing over 180 days.'])}</ol>`)}
 ${section('Live chains', `<p>Portals are live on ${esc(F.liveChains.map((c) => c.name).join(', '))}. Ethereum and PulseChain have no portal and none is planned by this project.</p>`)}
 ${section('Not to be confused with', `<ul>${li([...F.disambiguation, F.identityLine])}</ul><p>${esc(F.oldBurns)}</p>`)}
 ${verifyBlock(F)}
@@ -141,7 +141,7 @@ function bodyStart(F) {
     return `<h1>Start here</h1><p>Moon Forge burns XEN that is hard to sell and pays XNT on X1. Every rule is public and every payout can be recomputed; trust is limited to a bounded oracle and, until it is burned, the upgrade key. This page shows how to use it and how to check it yourself; the live numbers (this week’s budget, fair capacity, XNT price) need JavaScript.</p>
 <p class="muted">Independent, open-source, run by one anonymous builder who receives only the disclosed cuts. Not run by the XEN or X1 teams, and separate from every other XEN or X1 project.</p>
 <section id="quick"><h2>Quick answers</h2>${qaHtml(F.startQa)}<p class="muted">The long form: <a href="${esc(F.officialLinks.howItWorks)}">How Moon Forge works</a>.</p></section>
-${section('How much can it pay', `<p>An epoch pays at most ${F.epochRules.budgetPctOfFreePool}% of the free reward pool and at most ${F.epochRules.rateCapK}× the liquidity-adjusted value burned (×2 Orbit, ×3 Moon Landing). That keeps the pool from ever being emptied, and it means nobody can promise you an amount. We don’t.</p><p><strong>${esc(F.scale)}</strong></p>`)}
+${section('How much can it pay', `<p>Under the v3 rules a week pays at most ${F.epochRules.weeklyCapacityPct}% of the free reward pool (the program caps every epoch at ${F.epochRules.budgetPctOfFreePool}%), and a burn at most ${F.epochRules.rateCapK}× its counted value (×2 Orbit, ×3 Moon Landing). That keeps the pool from ever being emptied, and it means nobody can promise you an amount. We don’t.</p><p><strong>${esc(F.scale)}</strong></p>`)}
 ${section('How the reward pool grows', `<ul>${li(F.poolGrowth)}</ul><p class="muted">Live balance and the weekly maximum it allows: the live panel on this page (needs JavaScript) and the Transparency page.</p>`)}
 ${section('How to do it, step by step', `<ol>${F.steps.map((s) => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>`)}
 ${section('Verify it yourself', `<ul>${F.verifyChecklist.map((c) => `<li><strong>${esc(c.title)}.</strong> ${esc(c.text)}</li>`).join('')}</ul>`)}
@@ -166,44 +166,45 @@ function bodyArtifacts(F, alias) {
     const paused = I && (I.forgePaused || I.genesisClaimPaused)
         ? `<section><h2>Paused on this site (notice dated ${esc(I.noticeDate)})</h2><p><strong>${esc([I.forgePaused ? 'Forging Artifacts' : '', I.genesisClaimPaused ? 'the Genesis claim' : ''].filter(Boolean).join(' and ').replace(/^./, (c) => c.toUpperCase()))} ${I.forgePaused && I.genesisClaimPaused ? 'are' : 'is'} paused on this site until the final program upgrade (${esc(I.upgradeWhen)}).</strong> The buttons on this page are disabled; recycling an Artifact and the weekly chips claim stay open. The current Artifact rules described below are being replaced; what replaces them is published with the upgrade changelog, not before.</p></section>`
         : '';
-    return `<h1>Artifacts</h1>${alias ? `<p class="muted">This address is an alias of <a href="${href('/artifacts/')}">/artifacts/</a>. Moon Forge runs no marketplace.</p>` : ''}
+    return `<h1>Artifacts</h1>${alias ? `<p class="muted">This address is an alias of <a href="${href('/artifacts/')}">/artifacts/</a>, where the native market is.</p>` : ''}
 ${paused}
-<p>Metaplex Core NFTs minted by the Moon Forge program. Under the current rules each one can boost its holder’s burn score, grants weekly lottery chips, is a ticket to the Artifact Duel and Moon Wars arenas, and may hold an XNT floor you get back when you recycle it.</p>
-${table(['Tier', 'Element', 'Max alive', 'Base price', 'Boost', 'Weekly chips'], F.artifacts.map((a) => [a.name, a.element, String(a.supply), `${a.basePriceXnt} XNT`, `+${a.boostPct}%`, String(a.weeklyChips)]))}
-${section('Where the forge price goes', `<p>${F.forgeSplit.floorPct}% floor kept inside the NFT (given back on recycle), ${F.forgeSplit.poolPct}% reward pool (paid to burners), ${F.forgeSplit.lotteryPct}% Burn Lottery vault, ${F.forgeSplit.architectPct}% architect.</p>${p([A.pricing, A.floors, A.boost])}`)}
+<p>Metaplex Core NFTs forged by the Moon Forge program (rules of the upgraded program, live since ${esc(F.rules.validFrom)}). Half of the price stays inside as an XNT floor you take back when you recycle it. An Artifact gives no burn boost, no lottery chips and no game ticket; a forged one can add a capped weekly rebate from the extra pot, tied to its holder’s own burns (not promised).</p>
+${table(['Tier', 'Element', 'Max alive', 'Base price', 'Minimum price', 'Maximum price'], F.artifacts.map((a) => [a.name, a.element, String(a.supply), `${a.basePriceXnt} XNT`, `${a.minPriceXnt} XNT`, `${a.maxPriceXnt} XNT`]))}
+${section('Where the forge price goes', `<p>${F.forgeSplit.floorPct}% floor kept inside the NFT (given back on recycle), ${F.forgeSplit.poolPct}% reward pool (paid to burners), ${F.forgeSplit.extraPotPct}% extra pot (rebates for holders who burn), ${F.forgeSplit.architectPct}% architect.</p>${p([A.pricing, A.floors, A.boost, A.walletBurn])}`)}
 ${keyQaSection(F, 'Questions about Artifacts (dated answers)', ['Do I receive more or less with an Artifact?', 'How do forging, the floor and recycling work'])}
 ${section('Genesis airdrop', p([A.genesis]))}
-${section('Trading', `${p([A.trading])}<p class="muted">Collection: <code>${esc(F.identity.collectionPda)}</code></p>`)}
-${noticesHtml(F, ['forge-paused', 'genesis', 'forge-drops', 'rules-v2', 'upgrade-pending'])}${rulesLine(F)}`;
+${section('Native market and trading', `${p([A.trading])}<p class="muted">Collection: <code>${esc(F.identity.collectionPda)}</code></p>`)}
+${noticesHtml(F, ['upgrade-live', 'genesis', 'forge-drops', 'freeze-planned'])}${rulesLine(F)}`;
 }
 
 function bodyGames(F) {
     const G = F.gameRules;
-    return `<h1>Games</h1><p>Every XNT game is an instruction of the Moon Forge program on X1. Part of every stake feeds the burners’ reward pool. Play only with amounts you can afford to lose: house games have a fixed ${F.fees.houseEdgePct}% edge (negative expected value) and the program is upgradeable during the test period.</p><p><strong>${esc(F.ageNotice)}</strong></p>
+    return `<h1>Games</h1><p>Every XNT game is an instruction of the Moon Forge program on X1. Part of every stake feeds the burners’ reward pool. Play only with amounts you can afford to lose: house games have a fixed ${F.fees.houseEdgePct}% edge (negative expected value) and the program can be upgraded until the freeze. House games and the Jackpot are shown only while the chain shows a live house keeper; sealed Artifact Duels and Moon Wars need no Artifact and no keeper.</p><p><strong>${esc(F.ageNotice)}</strong></p>
 ${table(['Game', 'Type', 'Rules', 'Status'], F.games.map((g) => [g.name, g.kind, g.summary, g.status]))}
-${keyQaSection(F, 'What you can play, today and from the final upgrade', ['I only want to play.'])}
+${keyQaSection(F, 'What you can play', ['I only want to play.'])}
 ${section('Expected loss', p([G.expectedLoss]))}
 ${section('Fairness', p([G.randomness, G.settlement, G.circuitBreaker, G.sessionKeys]))}
-${section('Fees', `<p>House edge ${F.fees.houseEdgePct}%: ${F.fees.edgeToPoolPct}% reward pool, ${F.fees.edgeToArchitectPct}% architect, ${F.fees.edgeToBankrollPct}% bankroll. P2P rake ${F.fees.p2pRakePct}% only when someone wins: ${F.fees.rakeToPoolPct}% pool, ${F.fees.rakeToArchitectPct}% architect, ${F.fees.rakeToDrawPct}% lottery. Burn Lottery tickets pay ${F.fees.p2pRakePct}% at purchase. Be the House withdrawals have a ${F.fees.houseWithdrawHours} h cooldown.</p>`)}
-${noticesHtml(F, ['house-keeper', 'moon-wars-paused', 'predictions-off', 'upgrade-pending'])}${rulesLine(F)}`;
+${section('Fees', `<p>House edge ${F.fees.houseEdgePct}%: ${F.fees.edgeToPoolPct}% reward pool (the house keeper’s settle tip, at most ${F.fees.keeperSettleTipMaxXnt} XNT per settled bet, comes out of it), ${F.fees.edgeToArchitectPct}% architect, ${F.fees.edgeToBankrollPct}% bankroll. P2P rake ${F.fees.p2pRakePct}% only when someone wins: ${F.fees.rakeToPoolPct}% pool, ${F.fees.rakeToArchitectPct}% architect. Be the House withdrawals: request, wait ${F.fees.houseWithdrawHours} h, then withdraw within the next ${F.fees.houseWithdrawWindowHours} h.</p>`)}
+${noticesHtml(F, ['house-keeper', 'burn-lottery', 'predictions-off', 'freeze-planned'])}${rulesLine(F)}`;
 }
 
 function bodyTransparency(F) {
     const I = F.identity;
     return `<h1>Transparency</h1><p>Live values (vaults, configuration, lifetime counters, epochs, the current upgrade authority) are read from X1 and need JavaScript. The fixed facts are below.</p>
-${section('Program and accounts', `<ul><li>Program: <code>${esc(I.programId)}</code> on X1 mainnet (RPC <code>${esc(I.x1Rpc)}</code>), source tag <code>${esc(F.rules.program)}</code>, ${esc(I.license)} license.</li><li>Reward pool: <code>${esc(I.rewardVaultPda)}</code></li><li>Artifacts collection: <code>${esc(I.collectionPda)}</code></li><li>Architect wallet (upgrade authority during the test period; receives the disclosed cuts): <code>${esc(I.architectWallet)}</code></li><li>Burn portal on every supported chain: <code>${esc(I.portal)}</code></li></ul>`)}
-${section('Final upgrade: the announced build', `<p>Published ${esc(F.finalUpgradeBuild.published)}: build commit tagged <code>${esc(F.finalUpgradeBuild.tag)}</code>; <code>target/deploy/moon_forge.so</code>, ${esc(F.finalUpgradeBuild.bytes.toLocaleString('en-US'))} bytes, sha256 <code>${esc(F.finalUpgradeBuild.sha256)}</code>, executable hash <code>${esc(F.finalUpgradeBuild.executableHash)}</code>.</p><p>Rebuild it (${esc(F.finalUpgradeBuild.toolchain)}): <code>${esc(F.finalUpgradeBuild.rebuild)}</code></p><p>After the deploy: <code>${esc(F.finalUpgradeBuild.afterDeploy)}</code> must print the same executable hash.</p>`)}
+${section('Program and accounts', `<ul><li>Program: <code>${esc(I.programId)}</code> on X1 mainnet (RPC <code>${esc(I.x1Rpc)}</code>), source tag <code>${esc(F.rules.program)}</code>, ${esc(I.license)} license.</li><li>Reward pool: <code>${esc(I.rewardVaultPda)}</code></li><li>Artifacts collection: <code>${esc(I.collectionPda)}</code></li><li>Upgrade and IDL authority until the freeze (the deploy key): <code>${esc(I.deployKey)}</code></li><li>Architect payee (receives the disclosed cuts; no upgrade power): <code>${esc(I.architectWallet)}</code></li><li>Burn portal on every supported chain: <code>${esc(I.portal)}</code></li></ul>`)}
+${section('Final upgrade: the deployed build', `<p>Deployed ${esc(F.rules.validFrom)}: build commit tagged <code>${esc(F.finalUpgradeBuild.tag)}</code>, published ${esc(F.finalUpgradeBuild.published)}; <code>target/deploy/moon_forge.so</code>, ${esc(F.finalUpgradeBuild.bytes.toLocaleString('en-US'))} bytes, sha256 <code>${esc(F.finalUpgradeBuild.sha256)}</code>, executable hash <code>${esc(F.finalUpgradeBuild.executableHash)}</code>.</p><p>Rebuild it (${esc(F.finalUpgradeBuild.toolchain)}): <code>${esc(F.finalUpgradeBuild.rebuild)}</code></p><p>On the live program: <code>${esc(F.finalUpgradeBuild.afterDeploy)}</code> must print the same executable hash.</p>`)}
 ${section('Every fee and split', table(['Item', 'Value'], [
         ['Burn → claim → vesting → withdrawal', `${F.fees.burnPathPct}%`],
-        ['House edge', `${F.fees.houseEdgePct}% (${F.fees.edgeToPoolPct}% pool, ${F.fees.edgeToArchitectPct}% architect, ${F.fees.edgeToBankrollPct}% bankroll)`],
-        ['P2P rake (Jackpot, Duel, Moon Wars), only when someone wins', `${F.fees.p2pRakePct}% (${F.fees.rakeToPoolPct}% pool, ${F.fees.rakeToArchitectPct}% architect, ${F.fees.rakeToDrawPct}% lottery)`],
-        ['Burn Lottery ticket', `${F.fees.p2pRakePct}% at purchase; 50% of the vault to the winner`],
-        ['Artifact forge price', `${F.forgeSplit.floorPct}% floor, ${F.forgeSplit.poolPct}% pool, ${F.forgeSplit.lotteryPct}% lottery, ${F.forgeSplit.architectPct}% architect`],
-        ['Secondary royalty (where honored)', `${F.fees.secondaryRoyaltyPct}%`],
-        ['Keeper tip (paid by the pool)', `${F.fees.keeperTipXnt} XNT per claim ≥ ${F.fees.keeperTipMinClaimXnt} XNT; ${F.fees.dropKeeperTipXnt} XNT per Forge Drop`],
+        ['House edge', `${F.fees.houseEdgePct}% (${F.fees.edgeToPoolPct}% pool, out of which the house keeper’s settle tip of at most ${F.fees.keeperSettleTipMaxXnt} XNT per settled bet; ${F.fees.edgeToArchitectPct}% architect; ${F.fees.edgeToBankrollPct}% bankroll)`],
+        ['P2P rake (Jackpot, Duel, Moon Wars, Predictions), only when someone wins', `${F.fees.p2pRakePct}% (${F.fees.rakeToPoolPct}% pool, ${F.fees.rakeToArchitectPct}% architect)`],
+        ['Burn Lottery', 'no new entries since the final upgrade; a round open at the upgrade settles under its own rules'],
+        ['Artifact forge price', `${F.forgeSplit.floorPct}% floor, ${F.forgeSplit.poolPct}% reward pool, ${F.forgeSplit.extraPotPct}% extra pot, ${F.forgeSplit.architectPct}% architect`],
+        ['Artifact sale on the native market', `${F.fees.secondaryRoyaltyPct}% royalty to the architect payee, ${F.fees.marketPoolPct}% reward pool; the seller receives the rest, never less than the floor`],
+        ['Royalty on other marketplaces (where honored)', `${F.fees.secondaryRoyaltyPct}%`],
+        ['Keeper tip (paid by the pool)', `${F.fees.keeperTipXnt} XNT per claim ≥ ${F.fees.keeperTipMinClaimXnt} XNT submitted for someone else`],
         ['Eject penalty (to the pool)', F.tiers.filter((t) => t.penaltyPct).map((t) => `${t.name} ${t.penaltyPct}% of the unvested part`).join('; ')],
     ]))}
-${section('Epoch rules', `<ul>${li([`Cadence: ${F.epochRules.cadence}; at least ${F.epochRules.minIntervalDays} days apart.`, F.epochRules.budgetLine, F.epochRules.scoring, F.epochRules.priceClamp, `Claims stay open ${F.epochRules.claimWindowDays} days.`])}</ul>`)}
+${section('Epoch rules', `<ul>${li([`Cadence: ${F.epochRules.cadence}; at least ${F.epochRules.minIntervalDays} days apart.`, F.epochRules.budgetLine, F.epochRules.scoring, F.epochRules.priceClamp, `Claims open ${F.epochRules.claimHoldHours} hours after publication and stay open ${F.epochRules.claimWindowDays} days.`])}</ul>`)}
 ${section('Tiers', table(['Tier', 'Multiplier', 'Paid', 'Eject early'], F.tiers.map((t) => [t.name, `${t.multiplier}×`, t.vestingDays ? `linear over ${t.vestingDays} days` : 'at claim', t.penaltyPct ? `${t.penaltyPct}% penalty on the unvested part` : '—'])))}
 ${section('Who can do what', `<ul>${li(F.trust)}</ul>`)}
 ${keyQaSection(F, 'Check it yourself, the freeze and the dates', ['How can I verify the program', 'Who controls Moon Forge?', 'How can the community take it over', 'What are the dates?'])}
@@ -212,9 +213,9 @@ ${noticesHtml(F)}${rulesLine(F)}`;
 }
 
 function bodyWhitepaper(F) {
-    return `<h1>Whitepaper v2</h1><p>${esc(F.identity.tagline)}. Zero protocol fees on the burn path. Verifiable by anyone. Full text: <a href="${esc(F.officialLinks.whitepaperMd)}">docs/WHITEPAPER.md</a>.</p>
+    return `<h1>Whitepaper</h1><p>${esc(F.identity.tagline)}. Zero protocol fees on the burn path. Verifiable by anyone. This summary describes the program live since ${esc(F.rules.validFrom)}. Full text (version 2.0): <a href="${esc(F.officialLinks.whitepaperMd)}">docs/WHITEPAPER.md</a>; the changes of the final upgrade: <a href="${esc(F.officialLinks.upgradeMd)}">docs/UPGRADE-2026-11.md</a>.</p>
 ${F.whitepaper.map((s, i) => section(`${i + 1}. ${s.title}`, p(s.paragraphs))).join('')}
-${noticesHtml(F, ['rules-v2', 'forge-drops'])}${rulesLine(F)}`;
+${noticesHtml(F, ['upgrade-live', 'forge-drops'])}${rulesLine(F)}`;
 }
 
 function bodyBot(F) {
@@ -233,8 +234,8 @@ ${rulesLine(F)}`;
 function bodyApp(F, route) {
     const extra = route.path === '/forge/'
         ? `<p>${esc(F.oldBurns)}</p><p>Before signing: the burn is irreversible, your only cost is gas on that chain, Moon Forge takes no fee on this path, and the burn transaction links your EVM address to your X1 address publicly and forever.</p>`
-        : route.path === '/donate/' ? `<p>Donations go to the reward pool <code>${esc(F.identity.rewardVaultPda)}</code>; the pool pays burners through the weekly budget (at most ${F.epochRules.budgetPctOfFreePool}% of the free pool per epoch) and small running costs (keeper tips). The architect receives nothing from it.</p>`
-            : `<p>Claims stay open ${F.epochRules.claimWindowDays} days after an epoch is published; the public keeper usually submits them. Vested XNT is pushed with "Withdraw vested".</p>`;
+        : route.path === '/donate/' ? `<p>Donations go to the reward pool <code>${esc(F.identity.rewardVaultPda)}</code>; the pool pays burners through the weekly budget (at most ${F.epochRules.weeklyCapacityPct}% of the free pool a week under the v3 rules; the program caps every epoch at ${F.epochRules.budgetPctOfFreePool}%) and small running costs (keeper tips, the oracle’s allowance). The architect receives nothing from it.</p>`
+            : `<p>Claims open ${F.epochRules.claimHoldHours} hours after an epoch is published and stay open ${F.epochRules.claimWindowDays} days; the project’s keeper usually submits them. Vested XNT is pushed with "Withdraw vested".</p>`;
     return `<h1>${esc(route.title.replace(/ \|.*$/, ''))}</h1><p>${esc(route.description)}</p>${extra}<p class="muted">This page needs JavaScript and a wallet. New here? Read <a href="${href('/start/')}">Start here</a> first.</p>${rulesLine(F)}`;
 }
 
@@ -344,13 +345,13 @@ function llmsTxt(F) {
 ${topBlocks(F).join('\n')}
 ${F.scale}
 
-Program: ${I.programId} (X1 mainnet, RPC ${I.x1Rpc}; source tag ${F.rules.program}). Burn portals: ${I.portal} (the same address on ${F.liveChains.map((c) => c.name).join(', ')}; Ethereum and PulseChain have no portal). Artifacts collection: ${I.collectionPda}. Upgradeable during the public test period; no third-party audit (internal reviews are public). ${F.disambiguation[0]} ${F.disambiguation[1]} ${F.identityLine}
+Program: ${I.programId} (X1 mainnet, RPC ${I.x1Rpc}; source tag ${F.rules.program}). Burn portals: ${I.portal} (the same address on ${F.liveChains.map((c) => c.name).join(', ')}; Ethereum and PulseChain have no portal). Artifacts collection: ${I.collectionPda}. Upgradeable by the deploy key ${I.deployKey} until the freeze (earliest 2026-12-30, no later than 2026-12-31); no third-party audit (internal reviews are public). ${F.disambiguation[0]} ${F.disambiguation[1]} ${F.identityLine}
 
 ${F.position}
 
 ${F.oldBurns}
 
-Rules described: program tag ${F.rules.program}, oracle ${F.rules.oracle}, valid from ${F.rules.validFrom} (texts checked on ${F.rules.describedAsOf}). Dated notices: ${F.notices.map((n) => `${n.id} (${n.date})`).join(', ')}; see llms-full.txt. Answers below that name the final upgrade (planned 2026-12-16) or the v3 rules (first epoch planned 2026-12-20) describe published plans, not the live program.
+Rules described: program tag ${F.rules.program}, oracle ${F.rules.oracle}, valid from ${F.rules.validFrom} (texts checked on ${F.rules.describedAsOf}). Dated notices: ${F.notices.map((n) => `${n.id} (${n.date})`).join(', ')}; see llms-full.txt. The program described is the upgraded program, live since ${F.rules.validFrom}. Sentences that name the first epoch under the v3 rules (planned 2026-12-20) or the freeze describe published plans.
 
 ## Start
 - [Start here](${site}start/): how to burn XEN for XNT step by step, verify-it-yourself checklist, FAQ
@@ -358,7 +359,7 @@ Rules described: program tag ${F.rules.program}, oracle ${F.rules.oracle}, valid
 - [FAQ](${site}faq/): the questions people ask, including where the XNT comes from, old burns, other XEN and X1 projects, games and the Genesis airdrop
 - [Transparency](${site}transparency/): program and upgrade authority, vaults, who can do what, every fee
 - [Whitepaper](${site}whitepaper/): scoring, budget, tiers, games, Artifacts, trust model (full text: ${L.whitepaperMd})
-- [Final upgrade](${L.upgradeMd}): the dated announcement and changelog of the final program upgrade (planned 2026-12-16)
+- [Final upgrade](${L.upgradeMd}): the dated announcement and changelog of the final program upgrade (live since ${F.rules.validFrom})
 - [What is fixed, and the freeze plan](${L.immutabilityMd}): who can do what today and after the upgrade key is burned (earliest 2026-12-30, no later than 2026-12-31)
 - [Operators runbook](${L.operatorsMd}): how the community runs the oracle and the keeper, takes over a silent oracle seat, adds a chain, and what to do when something breaks
 - [Fork](${L.forkMd}): how to run a separate instance with its own program, portals and pool
@@ -388,11 +389,11 @@ ${F.legacyPilot} Details: ${L.howItWorks} (section 6).
 ## How the reward pool grows
 ${F.poolGrowth.map((x) => `- ${x}`).join('\n')}
 
-## Key rules (rules 2, live)
-- Burn payout: share of the weekly epoch budget = min(${F.epochRules.budgetPctOfFreePool}% of the free reward pool, ${F.epochRules.rateCapK} × the liquidity-adjusted value burned); a tenth of each budget is drawn at random as Forge Drops (18+, where legal) and the rest is paid in XNT. Each chain’s XEN is valued at its own market price with a liquidity discount L/(L+V), at one XNT price per epoch. Tier multipliers, relative to Launchpad: ${F.tiers.map((t) => `${t.name} ${t.multiplier}×${t.vestingDays ? ` over ${t.vestingDays} days` : ''}`).join(', ')}. Claims stay open ${F.epochRules.claimWindowDays} days.
-- Genesis airdrop (the only airdrop; no token airdrop): up to 120 Lunar Dust NFTs with no floor for the X1 validator withdraw authorities published on 2026-10-12; claims through 2026-12-31 under the live program, through 2027-03-31 from the final upgrade (planned 2026-12-16).
-- Artifacts (Metaplex Core NFTs): ${F.forgeSplit.floorPct}% of the price stays inside as a floor you can take back, ${F.forgeSplit.poolPct}% goes to the reward pool, ${F.forgeSplit.lotteryPct}% lottery, ${F.forgeSplit.architectPct}% architect; recycle any time.
-- House games (Coin Flip, High-Low, Void Rush): fixed ${F.fees.houseEdgePct}% edge. Jackpot, Artifact Duel and Moon Wars: ${F.fees.p2pRakePct}% rake only when someone wins. Moon Wars real-XNT matches are paused on the site; Predictions are in the program but not offered by this site or the agent kit; the program still accepts entries sent to it directly, with the same 2% rake, and a round can be blocked or steered cheaply (known issue GAM-3).
+## Key rules (rules 3, live since ${F.rules.validFrom})
+- Burn payout (v3 rules, first epoch planned 2026-12-20; it pays the burns made since 2026-10-18 01:38 UTC): a week can pay at most ${F.epochRules.weeklyCapacityPct}% of the free reward pool, opened in seven daily slices, first come, first served, and the program never lets an epoch, with the oracle’s allowance, go above ${F.epochRules.budgetPctOfFreePool}%. Each burn is counted on its own chain’s market curve in its own hour and converted at that hour’s XNT price; Launchpad receives ${F.epochRules.rateCapK}× the counted value. Tier multipliers, relative to Launchpad: ${F.tiers.map((t) => `${t.name} ${t.multiplier}×${t.vestingDays ? ` over ${t.vestingDays} days` : ''}`).join(', ')}. Claims open ${F.epochRules.claimHoldHours} hours after publication and stay open ${F.epochRules.claimWindowDays} days.
+- Genesis airdrop (the only airdrop; no token airdrop): up to 120 Lunar Dust NFTs with no floor for the X1 validator withdraw authorities published on 2026-10-12; claims through 2027-03-31 (00:00 UTC on 2027-04-01), only on this site’s /artifacts/ page.
+- Artifacts (Metaplex Core NFTs): ${F.forgeSplit.floorPct}% of the price stays inside as a floor you can take back, ${F.forgeSplit.poolPct}% goes to the reward pool, ${F.forgeSplit.extraPotPct}% to the extra pot (capped weekly rebates tied to the holder’s own burns, not promised), ${F.forgeSplit.architectPct}% architect; no burn boost, no chips, no game ticket; recycle any time. Native market: ${F.fees.secondaryRoyaltyPct}% royalty to the architect payee, ${F.fees.marketPoolPct}% to the reward pool, the seller never below the floor.
+- House games (Coin Flip, High-Low, Void Rush): fixed ${F.fees.houseEdgePct}% edge; they and the Jackpot are shown on the site only while the chain shows a live house keeper, and none was armed at the upgrade, so they are hidden. Jackpot, Artifact Duel and Moon Wars: ${F.fees.p2pRakePct}% rake only when someone wins; sealed Duels and sealed real-XNT Moon Wars need no Artifact and no keeper. The Burn Lottery takes no new entries. Predictions are in the program but not offered by this site or the agent kit; the program still accepts entries sent to it directly, with the same ${F.fees.p2pRakePct}% rake.
 - 18+: ${F.ageNotice}
 - Official places: ${site}, ${L.github}, ${L.x}. Nobody from Moon Forge messages anyone first; no chat group is official.
 - X ${L.x}: ${F.xNote}
@@ -408,7 +409,7 @@ function llmsFullTxt(F, meta) {
     h('What it is');
     lines.push(`${I.name} is an open-source protocol on X1 (an SVM chain whose native token is XNT). People burn XEN on ${F.liveChains.map((c) => c.name).join(', ')} through a portal contract and receive XNT on X1 from a reward pool, through weekly epochs that anyone can recompute. No token, no presale, no team allocation: only XEN, which is burned, and XNT, which is received.`, '', F.position, '', ...F.disambiguation, F.identityLine, '', F.oldBurns, '', `Plain guide (where the XNT comes from, how a burn is valued, Artifacts, games, the Legacy Pilot, chains, who controls what, how to check it, the risks): ${L.howItWorks}. Dated changelog of the final upgrade: ${L.upgradeMd}.`);
     h('Key questions (dated answers)');
-    lines.push('Sentences that name the final upgrade (planned 2026-12-16) or the v3 rules (first epoch planned 2026-12-20) describe published plans; the rest is true today.', '');
+    lines.push(`The program described is the upgraded program, live since ${F.rules.validFrom}. Sentences that name the first epoch under the v3 rules (planned 2026-12-20) or the freeze describe published plans; the rest is true today.`, '');
     for (const k of F.keyQa) lines.push(`Q: ${k.q}`, `A: ${k.a}`, '');
     h('Quote a burn from the hourly feed (v3 rules)');
     lines.push(F.quoteFeed.today, '', `Feed: ${L.weekFeed}. ${F.quoteFeed.when}`, '', ...F.quoteFeed.recipe.map((r, i) => `${i + 1}. ${r}`), '', F.quoteFeed.example, '', `${F.quoteFeed.kit} Source: ${L.kitBurn}.`);
@@ -417,31 +418,31 @@ function llmsFullTxt(F, meta) {
     h('How the reward pool grows');
     for (const x of F.poolGrowth) lines.push(`- ${x}`);
     h('Verify you are on the real site');
-    lines.push(`- Site: ${site}`, `- X1 program: ${I.programId} (RPC ${I.x1Rpc}, explorer ${I.x1Explorer}), source tag ${F.rules.program}, ${I.license} license`, `- Burn portal, the same address on every supported chain: ${I.portal}`, `- Artifacts collection (Metaplex Core): ${I.collectionPda}`, `- Reward pool: ${I.rewardVaultPda}`, `- Architect wallet (upgrade authority during the test period; receives the disclosed cuts): ${I.architectWallet}`, `- Source: ${L.github} · X: ${L.x}`, '- Any other program ID, portal, collection, site or "claim" page is not Moon Forge.');
+    lines.push(`- Site: ${site}`, `- X1 program: ${I.programId} (RPC ${I.x1Rpc}, explorer ${I.x1Explorer}), source tag ${F.rules.program}, ${I.license} license`, `- Burn portal, the same address on every supported chain: ${I.portal}`, `- Artifacts collection (Metaplex Core): ${I.collectionPda}`, `- Reward pool: ${I.rewardVaultPda}`, `- Upgrade and IDL authority until the freeze (the deploy key): ${I.deployKey}`, `- Architect payee (receives the disclosed cuts; no upgrade power): ${I.architectWallet}`, `- Source: ${L.github} · X: ${L.x}`, '- Any other program ID, portal, collection, site or "claim" page is not Moon Forge.');
     if (mirrorLines(F).length) { h('If this site is down'); lines.push(...mirrorLines(F)); }
     h('Chains');
     for (const c of F.chains) lines.push(`- ${c.name} (chain id ${c.chainId}): XEN ${c.xenToken}; ${c.live ? `portal live at ${I.portal} (Sourcify https://repo.sourcify.dev/${c.chainId}/${I.portal}); gas coin ${c.gas}; a burn counts after ${c.finalityBlocks} blocks` : 'no portal, and none is planned by this project'}`);
     lines.push('', `Portal addresses and start blocks: ${L.portalsJson}. How a chain could be added (this project adds none): see the key question "Which chains are supported, and how could another chain be added?" above and ${L.operatorsMd} (section "Add a chain").`);
     h('How it works');
     F.steps.forEach((s, i) => lines.push(`${i + 1}. ${s.title}. ${s.text}`));
-    h('Epoch and payout rules (rules 2)');
-    lines.push(`- Cadence: ${F.epochRules.cadence}; at least ${F.epochRules.minIntervalDays} days apart.`, `- ${F.epochRules.scoring}`, `- ${F.epochRules.budgetLine}`, `- ${F.epochRules.priceClamp}`, `- ${F.epochRules.dustRule}`, `- Claims stay open ${F.epochRules.claimWindowDays} days; then the rest goes back to the pool.`, `- An epoch pays at most ${F.epochRules.rateCapK}× / ${F.epochRules.rateCapK * 2}× / ${F.epochRules.rateCapK * 3}× the liquidity-adjusted market value burned (Launchpad / Orbit / Moon Landing). Nobody can promise an amount: what a week pays depends on the pool and on how much others burn.`);
+    h('Epoch and payout rules (v3 rules; first epoch planned 2026-12-20)');
+    lines.push(`- Cadence: ${F.epochRules.cadence}; at least ${F.epochRules.minIntervalDays} days apart.`, `- ${F.epochRules.scoring}`, `- ${F.epochRules.budgetLine}`, `- ${F.epochRules.priceClamp}`, `- ${F.epochRules.dustRule}`, `- Claims open ${F.epochRules.claimHoldHours} hours after publication (anyone can void a wrong epoch with a bond during that hold) and stay open ${F.epochRules.claimWindowDays} days; then the rest goes back to the pool.`, `- A burn receives at most ${F.epochRules.rateCapK}× / ${F.epochRules.rateCapK * 2}× / ${F.epochRules.rateCapK * 3}× its counted value (Launchpad / Orbit / Moon Landing), only while the week’s capacity lasts. Nobody can promise an amount: what a week pays depends on the pool and on how much others burn.`);
     h('Tiers and vesting');
-    lines.push('Rules 2 (live): multipliers relative to Launchpad. From the first epoch under the v3 rules (planned 2026-12-20) Launchpad receives 1.25× the counted value, Orbit 2.5× and Moon Landing 3.75× (see the key questions).', '');
+    lines.push(`Multipliers relative to Launchpad. Under the v3 rules (first epoch planned 2026-12-20) Launchpad receives ${F.epochRules.rateCapK}× the counted value, Orbit ${F.epochRules.rateCapK * 2}× and Moon Landing ${F.epochRules.rateCapK * 3}× (see the key questions).`, '');
     for (const t of F.tiers) lines.push(`- ${t.name}: ${t.multiplier}×, ${t.vestingDays ? `linear vesting over ${t.vestingDays} days, ${t.penaltyPct}% penalty on the unvested part if ejected early (to the pool)` : 'paid at claim'}`);
     h('Fees and splits (compile-time constants of the program)');
-    lines.push(`- Burn → claim → vesting → withdrawal: ${F.fees.burnPathPct}%`, `- House edge: ${F.fees.houseEdgePct}% (${F.fees.edgeToPoolPct}% reward pool, ${F.fees.edgeToArchitectPct}% architect, ${F.fees.edgeToBankrollPct}% bankroll)`, `- P2P rake (Jackpot, Artifact Duel, Moon Wars), only when someone wins: ${F.fees.p2pRakePct}% (${F.fees.rakeToPoolPct}% pool, ${F.fees.rakeToArchitectPct}% architect, ${F.fees.rakeToDrawPct}% lottery)`, `- Burn Lottery ticket: ${F.fees.p2pRakePct}% at purchase; the winner gets 50% of the vault`, `- Artifact forge price: ${F.forgeSplit.floorPct}% floor kept inside the NFT, ${F.forgeSplit.poolPct}% reward pool, ${F.forgeSplit.lotteryPct}% lottery, ${F.forgeSplit.architectPct}% architect`, `- Secondary royalty where honored: ${F.fees.secondaryRoyaltyPct}%`, `- Keeper tips, paid by the pool: ${F.fees.keeperTipXnt} XNT per claim ≥ ${F.fees.keeperTipMinClaimXnt} XNT; ${F.fees.dropKeeperTipXnt} XNT per Forge Drop`, `- A bet can win at most ${F.fees.maxExposurePct}% of the free bankroll; unsettled payouts stay under ${F.fees.maxTotalExposurePct}% of it; daily circuit breaker at ${F.fees.maxDailyLossPct}%`);
+    lines.push(`- Burn → claim → vesting → withdrawal: ${F.fees.burnPathPct}%`, `- House edge: ${F.fees.houseEdgePct}% (${F.fees.edgeToPoolPct}% reward pool, out of which the house keeper’s settle tip of at most ${F.fees.keeperSettleTipMaxXnt} XNT per settled bet; ${F.fees.edgeToArchitectPct}% architect; ${F.fees.edgeToBankrollPct}% bankroll)`, `- P2P rake (Jackpot, Artifact Duel, Moon Wars, Predictions), only when someone wins: ${F.fees.p2pRakePct}% (${F.fees.rakeToPoolPct}% pool, ${F.fees.rakeToArchitectPct}% architect)`, '- Burn Lottery: no new entries since the final upgrade; a round open at the upgrade settles under its own rules', `- Artifact forge price: ${F.forgeSplit.floorPct}% floor kept inside the NFT, ${F.forgeSplit.poolPct}% reward pool, ${F.forgeSplit.extraPotPct}% extra pot, ${F.forgeSplit.architectPct}% architect`, `- Artifact sale on the native market: ${F.fees.secondaryRoyaltyPct}% royalty to the architect payee, ${F.fees.marketPoolPct}% reward pool, the rest to the seller (never less than the floor); royalty on other marketplaces where honored: ${F.fees.secondaryRoyaltyPct}%`, `- Keeper tips, paid by the pool: ${F.fees.keeperTipXnt} XNT per claim ≥ ${F.fees.keeperTipMinClaimXnt} XNT submitted for someone else`, `- A bet can win at most ${F.fees.maxExposurePct}% of the free bankroll; unsettled payouts stay under ${F.fees.maxTotalExposurePct}% of it; counting every unsettled bet as won, the bankroll may lose at most ${F.fees.maxDailyLossPct}% per UTC day and ${F.fees.maxWeeklyLossPct}% over 7 days`);
     h('Artifacts (Metaplex Core NFTs)');
-    lines.push('Rules of the live program and the current oracle (boost, chips, ticket, split); the planned rules from the final upgrade are in the key question on Artifacts above.', '');
-    for (const a of F.artifacts) lines.push(`- ${a.name} (${a.element}): max ${a.supply} alive, base price ${a.basePriceXnt} XNT, burn boost +${a.boostPct}%, ${a.weeklyChips} weekly chips`);
-    lines.push('', F.artifactRules.pricing, F.artifactRules.floors, F.artifactRules.boost, F.artifactRules.trading, F.artifactRules.genesis);
+    lines.push(`Rules of the upgraded program (live since ${F.rules.validFrom}); the extra-pot rebates follow the v3 oracle rules (first epoch planned 2026-12-20).`, '');
+    for (const a of F.artifacts) lines.push(`- ${a.name} (${a.element}): max ${a.supply} alive, base price ${a.basePriceXnt} XNT, price between ${a.minPriceXnt} and ${a.maxPriceXnt} XNT`);
+    lines.push('', F.artifactRules.split, F.artifactRules.pricing, F.artifactRules.floors, F.artifactRules.boost, F.artifactRules.trading, F.artifactRules.walletBurn, F.artifactRules.genesis);
     h('Games');
     lines.push(`18+: ${F.ageNotice}`, '');
     for (const g of F.games) lines.push(`- ${g.name} (${g.kind}): ${g.summary} Status: ${g.status}.`);
     lines.push('', F.gameRules.expectedLoss, F.gameRules.randomness, F.gameRules.settlement, F.gameRules.circuitBreaker, F.gameRules.sessionKeys);
     h('Verification');
     lines.push(`Each epoch file (burns, prices, liquidity, every leaf) is public at ${L.epochIndex} and hash-committed on-chain. Anyone can run \`cd oracle && npm run verify -- epoch-N.json --full\` from ${L.github} and get the same result.`);
-    lines.push('', `Program binary: the README gives the sha256 of the deployed v2 binary (tag ${F.rules.program}); for the final upgrade (planned 2026-12-16) the tag program-2026-11-25 and its hashes are published at least 48 hours ahead, and anyone can rebuild it and compare with solana-verify get-program-hash on X1: ${L.buildHashMd}. Upgrade authority, live: ${I.x1Explorer}/address/${I.programId}.`);
+    lines.push('', `Program binary: since ${F.rules.validFrom} the deployed program is the build commit tagged ${F.rules.program} (published ${F.finalUpgradeBuild.published}; sha256 ${F.finalUpgradeBuild.sha256}, executable hash ${F.finalUpgradeBuild.executableHash}); anyone can rebuild it and compare with solana-verify get-program-hash on X1: ${L.buildHashMd}. Upgrade authority, live: ${I.x1Explorer}/address/${I.programId}.`);
     lines.push('', `Portals: exact source match on Sourcify on every live chain (links under Chains); addresses and start blocks in ${L.portalsJson}.`);
     lines.push('', `Hourly week-so-far feed: ${L.weekFeed} (from the first window under the v3 rules; HTTP 404 before).`);
     lines.push('', `Public counter: ${L.counter} gives the XEN removed from supply through Moon Forge per chain and the XNT the published epochs set aside for burners, computed only from the epoch files and rebuilt at every site build.`);

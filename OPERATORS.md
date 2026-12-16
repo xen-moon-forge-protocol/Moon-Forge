@@ -4,7 +4,7 @@ The oracle is stateless: its memory is the epoch files in `frontend/public/epoch
 
 This page is written so that the community can keep Moon Forge running with nobody from the project around: [When something breaks](#when-something-breaks) · [Community takeover runbook](#community-takeover-runbook) · [Becoming the house keeper](#becoming-the-house-keeper) · [Add a chain](#add-a-chain) · [Fork or continue](FORK.md#fork-or-continue).
 
-**Two programs, one page.** Until the final upgrade (planned Wednesday 2026-12-16, 16:00–20:00 UTC: [docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md)) the v2 program runs. Everything this page says about the oracle seat, voids, the 48-hour claim hold, the house keeper seat and the Artifact floor hatch applies from that upgrade on; the seat commands refuse to run against the v2 program.
+**Two programs, one page.** Until the final upgrade (Wednesday 2026-12-16, 16:00–20:00 UTC: [docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md)) the v2 program ran. Everything this page says about the oracle seat, voids, the 48-hour claim hold, the house keeper seat and the Artifact floor hatch applies from that upgrade on; the seat commands refuse to run against the v2 program.
 
 ## Setup
 
@@ -101,7 +101,7 @@ Five more settings, each read by the workflows but normally absent. Only the ope
 
 **Today (v2 program):** house bets must be settled within ~3 minutes or they count as lost, which GitHub Actions cannot guarantee (see the keeper's cadence above). The site settles each bet immediately; for extra safety run `npm run keeper` on any always-on machine (any funded X1 key works — keeping is permissionless). If a run is delayed and a draw expires, it is never re-drawn: the Jackpot round is refunded entry by entry, and the lottery round has no winner — its would-be prize (50% of the vault) goes to the burners' reward pool.
 
-**From the final upgrade (planned 2026-12-16):** an unsettled bet no longer counts as lost. A house bet is anchored to the next block by anyone (the site does it about 2 seconds after placing); a bet nobody anchors within 512 slots (about 3 minutes) is refunded in full, and an anchored bet the house keeper does not reveal within 235,000 slots (about a day) is paid to the player as a win from the keeper's bond. A Jackpot round the keeper does not settle in time refunds every entry. No new Burn Lottery round can open (a round open at the upgrade settles under its old rule), and a donation to its prize vault is refused. `npm run keeper` (any funded key) anchors bets and sends every refund and settlement that is due.
+**From the final upgrade (2026-12-16):** an unsettled bet no longer counts as lost. A house bet is anchored to the next block by anyone (the site does it about 2 seconds after placing); a bet nobody anchors within 512 slots (about 3 minutes) is refunded in full, and an anchored bet the house keeper does not reveal within 235,000 slots (about a day) is paid to the player as a win from the keeper's bond. A Jackpot round the keeper does not settle in time refunds every entry. No new Burn Lottery round can open (a round open at the upgrade settles under its old rule), and a donation to its prize vault is refused. `npm run keeper` (any funded key) anchors bets and sends every refund and settlement that is due.
 
 ### Becoming the house keeper
 
@@ -157,7 +157,7 @@ Optional repository variables the check reads: `X1_RPC_URLS` and `X1_RPC_URL` (t
 
 ## When something breaks
 
-Find the row by what you see: a red or amber row of the daily health check (its name in quotes, as printed by `npm run health` and in the job summary of each `health.yml` run, which anyone can open in the repository's Actions tab), or what a user sees. Commands run in `oracle/` unless said otherwise; `gh` is GitHub's command-line tool, run in a clone of the repository. Rows about the oracle seat, voids, the house keeper seat, SlotHashes and the floor hatch apply from the final upgrade (planned 2026-12-16).
+Find the row by what you see: a red or amber row of the daily health check (its name in quotes, as printed by `npm run health` and in the job summary of each `health.yml` run, which anyone can open in the repository's Actions tab), or what a user sees. Commands run in `oracle/` unless said otherwise; `gh` is GitHub's command-line tool, run in a clone of the repository. Rows about the oracle seat, voids, the house keeper seat, SlotHashes and the floor hatch apply from the final upgrade (2026-12-16).
 
 Who can apply the fix: **anyone** = any funded X1 key, no permission needed; **repo writer** = write access to this GitHub repository (after the freeze the builder plans no routine action, so without a writer the same fix is made in a fork: [Community takeover runbook](#community-takeover-runbook)); **seat holder** = the oracle seat's hot key; **cold-key holder** = the seat's cold key; **house keeper** = the key that holds the house keeper seat; **X1** = X1's core developers and validators (with Metaplex for its Core program).
 
@@ -191,7 +191,7 @@ Who can apply the fix: **anyone** = any funded X1 key, no permission needed; **r
 
 ## Community takeover runbook
 
-*Applies from the final upgrade (planned Wednesday 2026-12-16): the oracle seat, voids and the house keeper seat do not exist in the v2 program that runs until then.*
+*Applies from the final upgrade (Wednesday 2026-12-16): the oracle seat, voids and the house keeper seat did not exist in the v2 program that ran until then.*
 
 How anyone, starting from a fork or a clone of the public repository and holding none of the project's secrets, keeps Moon Forge running on the same program and the same pools. Nothing here needs anyone's permission, and nobody can veto it.
 
@@ -321,27 +321,39 @@ A warm run (cargo, the Solana toolchain and the Core dump cached) takes roughly 
 
 ## The oracle key
 
-The oracle key is the one role that stays alive after the upgrade authority is burned, so treat it as the most important secret of the protocol.
+Since the final upgrade (2026-12-16) the oracle key lives inside an **oracle seat** (`OracleSeat`, `EQ5BTUsYou2ndMw8SXdJVwNSz4nLABSuX6WxwT2doVGq`). It is the role that stays alive after the upgrade authority is burned, so treat it as the most important secret of the protocol. The rules are in [IMMUTABILITY.md](IMMUTABILITY.md#the-oracle-seat-eight-rules); what they mean for whoever runs the oracle:
 
-**Today (v2 program, until the final upgrade planned for 2026-12-16):**
+- **The hot key** (`ORACLE_PRIVATE_KEY`, `Config.oracle`) publishes base and extra epochs. The program bounds each one and holds every claim for 48 hours, so the publish run publishes, writes and commits the files, and stops: it never claims. Claims run later, from the keeper key.
+- **The cold key** (`2jYC9zxXL8zPXi5J3Yfu3irVEHK3PpBwJGc8FtfCDXq1`) is kept offline, never in GitHub, so never on the machine that runs the oracle. It can replace the hot key (`rotate_hot`) with any key it chooses, void an epoch during its hold for free, and resign a living seat, naming the successor who has the first 24 hours; after a resign it and the hot key keep their other powers until someone takes the open seat. It cannot publish itself, but a hot key it installs can, so guard it like the oracle's power.
+- **A seat is dead when no epoch published in the last 28 days has survived its hold**: the largest voider can take it from day 28, anyone from day 29, with a bond. Publishing nothing, or having every epoch voided, therefore hands the role to whoever wants it. Only a base epoch that survives its hold (with its extra epoch, if one was published, not voided) keeps the seat alive; an epoch still in its hold does not, and a 0-budget extra heartbeat alone does not count. **In a week without a paying burn the oracle must publish the empty base epoch** (no leaves, nothing paid) that the program accepts since round 4, or three such weeks in a row kill the seat even when the oracle is healthy. Watch the "oracle seat" row of the health check (days since the last epoch that survived its hold); a void or a seat take by another key shows in it and in the "oracle publications" and "our epochs voided" rows. If the seat dies anyway, anyone can take it: [Community takeover runbook](#community-takeover-runbook).
 
-- **Only the current oracle key can publish epochs and hand the role over.** Nobody else can replace it through the v2 program; until the upgrade, only a program upgrade could.
-- **If it is lost,** no new epoch can be published until the final upgrade; epochs that are already published can still be claimed until their 90-day windows end.
-- **If it leaks,** whoever holds it can publish epochs. The program still caps each one at 10% of the free pool and at least 6 days apart, but those payouts could go to the wrong wallets. Hand the role to a fresh key at once.
+**If the hot key leaks:**
 
-**From the final upgrade:** the oracle key becomes the hot key of an oracle seat. Every epoch is held 48 hours before any claim, and anyone can void a wrong one during the hold with a bond; the seat's cold key can replace a lost or stolen hot key; and a seat with no epoch that survived its hold for 28 days is dead and can be taken by anyone with a bond, with no veto ([When something breaks](#when-something-breaks), rows 1–3; [Community takeover runbook](#community-takeover-runbook)). This section is replaced by the seat version on upgrade day.
-- **Backups:** keep at least two offline copies of the key file in different places (for example two encrypted USB drives) in addition to the `ORACLE_PRIVATE_KEY` secret. Restore one of them once to make sure it works.
+1. With the cold key: `rotate_hot(<new hot key>)` (this repository has no command for it: send it with any Anchor client and `oracle/src/idl/moon_forge.v3.json`), then void every epoch the thief published that is still in its hold (`VOIDER_PRIVATE_KEY=<cold key> npm run void-epoch -- <n> [--extra] --yes`, which sends `void_epoch` / `void_extra_epoch` from the cold key: no bond; pass the previous base epoch's account to `void_epoch`, and the honest base epoch can be republished at once; the honest extra epoch with a budget waits 6 days after the voided one, while a 0-budget heartbeat can follow at once). Replace the `ORACLE_PRIVATE_KEY` secret with the new key.
+2. Without the cold key: anyone who verifies a fake epoch voids it during its hold with a bond paid to the reward pool (`npm run void-epoch`); after 28 days without a surviving epoch the seat is dead and can be taken with new keys (by the largest voider from day 28, by anyone from day 29: `npm run take-seat`, [Community takeover runbook](#community-takeover-runbook)). Nothing the thief publishes can be claimed during the hold.
 
-Hand-over to a new key (two steps, so a typo cannot lock the role away):
+**The house keeper seat is empty after the upgrade.** No keeper is armed at the upgrade and no keeper bond is posted: while no keeper runs, house bets that nobody anchors are refunded in full and cost the bond the whole stake, so a bond posted with no keeper running could be drained at no cost. The keeper workflow keeps running with its key and no seat (`npm run keeper -- --once` reports the role "no-seat"): it submits claims, anchors and refunds, and an ended Jackpot round refunds every entry. Until 2026-12-16 00:00 UTC only `INITIAL_KEEPER` can create the seat; the project arms it only once a keeper has run continuously with that key for at least 24 hours on an always-on machine outside GitHub Actions (`node scripts/upgrade/s7.mjs --arm-keeper`, [scripts/upgrade/README.md](scripts/upgrade/README.md)). From 2026-12-16 00:00 UTC (`KEEPER_OPEN_TS`), if the seat was never created, anyone may create it with its own chain and a bond of at least 20 XNT (`npm run keeper-arm`, [Becoming the house keeper](#becoming-the-house-keeper)). The site shows house games and the Jackpot only while the chain shows a live keeper (seat, chain, bond of at least 20 XNT, no announced withdrawal, activity within 28 days, the Jackpot backlog within limits, and the published service levels: anchor within 150 slots, reveal within about 10 minutes, nothing already refundable), re-read from X1 every 30 seconds, so no site release is needed.
+
+**After any keeper arm or take** (`npm run keeper-arm`, `npm run keeper-take`): run `npm run keeper -- --once` and check that it reports the role "holder"; a holder that cannot derive the seat's chain raises an alert on every pass.
+
+**If the hot key is lost:** rotate it with the cold key. Without the cold key, the seat dies after 28 days and is taken by its rules; published epochs stay claimable meanwhile.
+
+**If the cold key is stolen:** the thief can install its own hot key and publish like any oracle (bounded, voidable during the hold), void any epoch for free and, while the seat is alive, resign it naming itself as successor and then take it with its own bond and keys. It can never move pool money directly. Defense: anyone voids its epochs during each hold; 28 days without a surviving epoch kill the seat, and the largest voider takes it first.
+
+**Hand-over to a new hot key without the cold key** (two steps, so a typo cannot lock the role away):
 
 ```bash
 cd oracle
-solana-keygen new -o new-oracle.json                    # or any Solana/SVM keypair; fund it with ~1 XNT
+solana-keygen new -o new-oracle.json                    # or any Solana/SVM keypair; fund it with about 1 XNT
 npm run propose-oracle -- <new pubkey>                  # signed by the current key (ORACLE_PRIVATE_KEY)
 NEW_ORACLE_PRIVATE_KEY="$(cat new-oracle.json)" npm run accept-oracle   # signed by the new key
 ```
 
 Then replace the `ORACLE_PRIVATE_KEY` secret (and `oracle/.env`) with the new key. Until `accept-oracle` runs, the current key keeps the role, and a new `propose-oracle` replaces a mistaken proposal.
+
+**Backups.** Keep at least two offline copies of each key (hot and cold) in different places (for example two encrypted USB drives), never in GitHub; the hot key also lives in the `ORACLE_PRIVATE_KEY` secret. Restore each once to prove it works. The cold key's backups never go onto the oracle's machine.
+
+**Verifying during the hold.** Every held epoch is recomputed from the five chains (`npm run verify -- <file> --full`) by the health check while it is in its hold; a mismatch is an alert, and anyone can act on it with a void. The health check never signs anything.
 
 ## Safety rules built into the oracle
 
