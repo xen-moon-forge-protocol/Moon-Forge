@@ -264,7 +264,8 @@ async function x1Checks(prev: Snapshot | null) {
   await step("oracle key", async () => push(R.oracleRoleVerdict(cfg.oracle.toBase58(), ORACLE_PUBKEY, cfg.pendingOracle.toBase58(), PublicKey.default.toBase58())));
   await step("program authority", async () => {
     const auth = await programAuthority(c);
-    push(R.authorityVerdict(auth, prev?.program ?? null, ARCHITECT.toBase58()));
+    // since S6 the upgrade authority is the DEPLOY_KEY (pinned); before, the architect
+    push(R.authorityVerdict(auth, prev?.program ?? null, PIN.upgradeAuthority || ARCHITECT.toBase58()));
     push(R.pinVerdict("pin: upgrade authority", auth.authority, PIN.upgradeAuthority));
     next.program = auth;
     // the stable-days count restarts after a deploy: its day from the block time, else remembered from the snapshot
