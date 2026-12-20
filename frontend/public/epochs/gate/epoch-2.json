@@ -1,0 +1,33 @@
+{
+  "kind": "anomaly-gate",
+  "epoch": 2,
+  "heldAt": 1797759777,
+  "until": 1797846177,
+  "reasons": [
+    {
+      "code": "wallet-share",
+      "text": "wallet 2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr takes 399658924 of the capacity 514633747 lamports (more than 60%)"
+    },
+    {
+      "code": "liquidity-samples-missing",
+      "text": "chain 10: 0 recorded hourly liquidity samples in the last 7 days, 7 of the 7 days with fewer than 4 (fewer than 2 full days at the switch epoch, or none): its next L is carried, not moved by the build's own reading (D-13, F5)"
+    },
+    {
+      "code": "liquidity-samples-missing",
+      "text": "chain 56: 0 recorded hourly liquidity samples in the last 7 days, 7 of the 7 days with fewer than 4 (fewer than 2 full days at the switch epoch, or none): its next L is carried, not moved by the build's own reading (D-13, F5)"
+    },
+    {
+      "code": "liquidity-samples-missing",
+      "text": "chain 137: 0 recorded hourly liquidity samples in the last 7 days, 7 of the 7 days with fewer than 4 (fewer than 2 full days at the switch epoch, or none): its next L is carried, not moved by the build's own reading (D-13, F5)"
+    },
+    {
+      "code": "liquidity-samples-missing",
+      "text": "chain 8453: 0 recorded hourly liquidity samples in the last 7 days, 7 of the 7 days with fewer than 4 (fewer than 2 full days at the switch epoch, or none): its next L is carried, not moved by the build's own reading (D-13, F5)"
+    },
+    {
+      "code": "liquidity-samples-missing",
+      "text": "chain 43114: 0 recorded hourly liquidity samples in the last 7 days, 7 of the 7 days with fewer than 4 (fewer than 2 full days at the switch epoch, or none): its next L is carried, not moved by the build's own reading (D-13, F5)"
+    }
+  ],
+  "dataHash": "8b058379c986fe1ddf4f21d5acc7a71b1116a3d21cfd4af733e55552a67fb5b3"
+}
