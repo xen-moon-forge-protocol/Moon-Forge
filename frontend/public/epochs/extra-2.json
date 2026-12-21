@@ -1,0 +1,71 @@
+{
+  "kind": "extra",
+  "version": 1,
+  "programId": "57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9",
+  "epoch": 2,
+  "firstEpoch": 2,
+  "createdAt": "2026-12-21T13:19:59.668Z",
+  "baseDataHash": "64c8ee2adb5d1a367011c1656238b44bb3abd6f47b64aa2b3cbcb63e630e5cc1",
+  "prevDataHash": null,
+  "window": {
+    "startTs": 1792287484,
+    "endTs": 1797859182,
+    "seasonAfter": 1760837884,
+    "weeks": 9
+  },
+  "policy": {
+    "needBps": 100,
+    "rhoMaxBps": 20000,
+    "minPay": "1000000",
+    "releaseBps": 800,
+    "backingBoundBps": 400,
+    "seasonWeeks": 52,
+    "pricePaidNum": 2,
+    "preUpgradeExcluded": true,
+    "legacyRebateBps": 2000
+  },
+  "pool": {
+    "open": "0",
+    "lamports": "0",
+    "slot": 101950962,
+    "init": {
+      "ts": 1797437342,
+      "tx": "2CaJVihCYzKXGNEsQdcq12B87zhVcd1Bc9wqyFJ8mncFbkBx84Rw45rvewDmnrBHWYMErrDTvdQftMUbJn4P9B2f"
+    }
+  },
+  "snapshot": {
+    "slot": 101950961,
+    "blockTime": 1797859182,
+    "records": []
+  },
+  "excluded": [],
+  "rows": [],
+  "totals": {
+    "need": "0",
+    "use": "0",
+    "counted": "0",
+    "release": "0",
+    "budgetMax": "0",
+    "budget": "0",
+    "unpaid": "0",
+    "eligibleBacking": "0",
+    "backingBound": "0",
+    "eligibleArtifacts": 0,
+    "leaves": 0
+  },
+  "leaves": [],
+  "root": "0000000000000000000000000000000000000000000000000000000000000000",
+  "legacy": {
+    "linked": [],
+    "boundBacking": "0",
+    "room": "0",
+    "claims": [],
+    "payments": [],
+    "paid": "0",
+    "owed": [],
+    "usedWallets": [],
+    "usedPilots": []
+  },
+  "dataHash": "ddb8cf91c149a705704a2aadc30e356aa9f2fcbe582349aa40ea2cb154ab797c",
+  "proofs": {}
+}

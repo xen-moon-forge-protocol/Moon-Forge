@@ -9,6 +9,15 @@
       "totalScore": "63918",
       "tx": "4XyLDEHiP4upPW7SEiMCDQrNrRjHGAiPjw6cKv7wN4we9uFGrByEmXtDGto5edJniVT16rQ8SprwXQRVNVCWSDrY",
       "createdAt": "2026-10-18T01:38:05.469Z"
+    },
+    {
+      "epoch": 2,
+      "root": "9015ba111e7c14de3499641ac5ad3675baec8a30da0e0ae0e35058af7d64ce10",
+      "dataHash": "64c8ee2adb5d1a367011c1656238b44bb3abd6f47b64aa2b3cbcb63e630e5cc1",
+      "leaves": 1,
+      "totalScore": "399658924",
+      "tx": "4W8KmM5hheGRDnqLcLqWkg1UNJYa3WzLrLDzS7Kjj7AUcdMHTpkLVTdiqvgTTiy36DyESpw84iu7XDLxcLqWZhwU",
+      "createdAt": "2026-12-21T13:19:59.668Z"
     }
   ]
 }

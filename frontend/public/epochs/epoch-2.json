@@ -1,0 +1,733 @@
+{
+  "version": 3,
+  "programId": "57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9",
+  "epoch": 2,
+  "createdAt": "2026-12-21T13:19:59.668Z",
+  "v3FirstEpoch": 2,
+  "prevDataHash": "3bfe5bd015a6215f752b0aed657459a158e831c2a956935b9142a167d74e4218",
+  "kBps": 12500,
+  "rulesBlock": {
+    "programRules": 3,
+    "programHash": "4be7e34db410c416a3f97f97896e331c6eabf9ed2ccbbc195fc61fbcce6199b5",
+    "rulesId": 2,
+    "tipMin": "200000000",
+    "autoClaimMin": "0",
+    "dustRule": {
+      "vestMinEnt": "20000000"
+    },
+    "tieBreak": "keccak256(txHash,logIndex)",
+    "backlogRule": "after-current-senior,first-leftover",
+    "operatorWallets": {
+      "rule": "rank-last",
+      "wallets": [],
+      "exceptions": []
+    },
+    "priceRules": {
+      "liquidity": {
+        "reading": "min(geckoterminal,on-chain)",
+        "stat": "min-of-full-day-medians",
+        "statDays": 7,
+        "freeze": "previous-build",
+        "growthBps": 11000,
+        "stepMicro": "50000000",
+        "dropBps": 5000,
+        "firstBaseMicro": "500000000",
+        "firstPerDayMicro": "50000000",
+        "firstMaxDays": 90,
+        "minSamplesPerDay": 4,
+        "maxThinDays": 2,
+        "switchL": "median-of-v2-readings",
+        "switchMinFullDays": 2
+      },
+      "xntTranche": {
+        "maxReserveBps": 200
+      },
+      "xntPeg": {
+        "guardBps": 300
+      },
+      "orphan": {
+        "skips": 4,
+        "priceBps": 5000,
+        "notice": "one-epoch"
+      },
+      "xntPool": {
+        "metric": "median-tvl",
+        "epochs": 4,
+        "switchX": 2,
+        "weeks": 2,
+        "notice": "one-epoch"
+      },
+      "gate": {
+        "walletShareBps": 6000,
+        "leafCountX": 5,
+        "scoreX": 3,
+        "fallbackShareBps": 5000,
+        "historyEpochs": 4,
+        "holdSeconds": 86400,
+        "firstChain": true,
+        "xntSourceChange": true
+      }
+    },
+    "legacyPilot": {
+      "cutoffTs": 1793491200,
+      "sourceChains": [
+        1,
+        10,
+        56,
+        137,
+        8453,
+        43114
+      ],
+      "snapshotSha256": "2aea1f8243fe5fbd207483180dca6306b7e9d88bd6b8bda715cadcaa21fae047",
+      "burnTopUpBps": 5000,
+      "leftoverBps": 2500,
+      "order": "mission-order",
+      "artifactRebateBps": 2000
+    }
+  },
+  "window": {
+    "startTs": 1792287484,
+    "endTs": 1797859182,
+    "days": 65,
+    "dayOrigin": 1792287484
+  },
+  "freePool": {
+    "lamports": "6431177522",
+    "slot": 101950962,
+    "open": "6432921842",
+    "ref": "6432921842"
+  },
+  "xnt": {
+    "twapE18": "124244485050439835",
+    "apiE18": "124167438323480969",
+    "source": "https://x1report.com/api/xnt; twap XDEX 4oUvUg…pkPZ",
+    "buildE18": "124244485050439835",
+    "prevE18": "185147233164339203",
+    "floorE18": "111088339898603521",
+    "usdE18": "137304576575870002",
+    "peg": {
+      "usdcxUsdE18": "999379878093360947",
+      "guard": "ok",
+      "factorE18": "1000000000000000000"
+    }
+  },
+  "xdex": {
+    "atBuild": {
+      "pool": "CAJeVEoSm1QQZccnCqYu9cnNF7TTD2fcUA3E5HQoxRvR",
+      "slot": 101950969,
+      "wxntReserveLamports": "32136172799221",
+      "usdcReserveMicro": "3990266254",
+      "feeBps": 28
+    },
+    "capReserve": null
+  },
+  "sidecar": {
+    "file": "epoch-2.prices.json",
+    "sha256": "be8e2fbc448c6ad3167d01d741f7134cfecd761e7a0c1eda0cad13b75e1eec90"
+  },
+  "noMarket": [],
+  "xntPool": {
+    "active": "CAJeVEoSm1QQZccnCqYu9cnNF7TTD2fcUA3E5HQoxRvR",
+    "pools": [
+      {
+        "pool": "CAJeVEoSm1QQZccnCqYu9cnNF7TTD2fcUA3E5HQoxRvR",
+        "tvl": [
+          "7980532508"
+        ]
+      }
+    ],
+    "deeper": null,
+    "weeks": 0,
+    "next": null
+  },
+  "xntPoolReadings": [
+    {
+      "pool": "CAJeVEoSm1QQZccnCqYu9cnNF7TTD2fcUA3E5HQoxRvR",
+      "tvlMicro": "7980532508"
+    }
+  ],
+  "switchRefs": [
+    {
+      "chainId": 10,
+      "readings": [
+        "474323576"
+      ],
+      "liquidity": [
+        "1197713900"
+      ]
+    },
+    {
+      "chainId": 56,
+      "readings": [
+        "67650386"
+      ],
+      "liquidity": [
+        "2328906499"
+      ]
+    },
+    {
+      "chainId": 137,
+      "readings": [
+        "26891507"
+      ],
+      "liquidity": [
+        "3308705100"
+      ]
+    },
+    {
+      "chainId": 8453,
+      "readings": [
+        "11939200"
+      ],
+      "liquidity": [
+        "421877350"
+      ]
+    },
+    {
+      "chainId": 43114,
+      "readings": [
+        "26784827"
+      ],
+      "liquidity": [
+        "378713200"
+      ]
+    }
+  ],
+  "capacity": {
+    "cash": "514633747",
+    "planCash": "514633747",
+    "trancheCap": null,
+    "tranche": "73519106",
+    "senior": "399658924",
+    "base": "399658924",
+    "bandTotal": "0",
+    "bandPaid": "0",
+    "left": "114974823",
+    "lockedMissions": 0,
+    "splitMissions": 0,
+    "convertedMissions": 0,
+    "shortfall": null
+  },
+  "chains": [
+    {
+      "chainId": 10,
+      "name": "Optimism",
+      "portal": "0x7b00f314aB48D223bee567181CA89c65126Bf6E9",
+      "fromBlockExclusive": 158343717,
+      "toBlock": 161124213,
+      "skipped": false,
+      "market": {
+        "spotE18": "261497991",
+        "refUsdE18": "261497991",
+        "priceSource": "reserve-weighted spot of 1 eligible pools",
+        "pools": [
+          {
+            "address": "0xfdf64c32f4a03923547e6061911483b793e8d7e2",
+            "reserveUsd": "1319.6",
+            "createdAt": null
+          }
+        ]
+      },
+      "totalSupply": "72796742376924160244417199751234",
+      "missionsAt": "1",
+      "burnedAt": "113421926000000000000000000",
+      "L": {
+        "now": "659802000",
+        "onChain": "725390730",
+        "prev": "1197713900",
+        "used": "1197713900",
+        "rule": "switch",
+        "stat": "659802000",
+        "next": "1197713900",
+        "nextRule": "carried",
+        "cap": null
+      },
+      "liquiditySamples": [],
+      "poolCreatedAt": 1694831639,
+      "noMarketRun": null,
+      "orphan": null,
+      "refInputs": [
+        "474323576"
+      ],
+      "ref": "474323576",
+      "priceCapE18": "592904470",
+      "xenUsdE18": "261497991",
+      "curveBefore": {
+        "S": "63922",
+        "hour": 497770
+      },
+      "curveAfter": {
+        "S": "63922",
+        "hour": 497770
+      }
+    },
+    {
+      "chainId": 56,
+      "name": "BSC",
+      "portal": "0x7b00f314aB48D223bee567181CA89c65126Bf6E9",
+      "fromBlockExclusive": 128273320,
+      "toBlock": 140621846,
+      "skipped": false,
+      "market": {
+        "spotE18": "57531815",
+        "refUsdE18": "57713886",
+        "priceSource": "reserve-weighted spot of 3 eligible pools",
+        "pools": [
+          {
+            "address": "0x85d3f8a47314eeb541e2ee1bc7af44efb7c28cf1",
+            "reserveUsd": "2584.98",
+            "createdAt": null
+          },
+          {
+            "address": "0xaaa77f0acdc01cbe71e74f177efd38697b5a7feb",
+            "reserveUsd": "783.17",
+            "createdAt": null
+          },
+          {
+            "address": "0x9f8ca02962de84a7094c381d66efd46e01c2b8f0",
+            "reserveUsd": "245.93",
+            "createdAt": null
+          }
+        ]
+      },
+      "totalSupply": "589980370234927119216072110178528",
+      "missionsAt": "4",
+      "burnedAt": "798424896000000000000000000",
+      "L": {
+        "now": "1807042650",
+        "onChain": "2517841239",
+        "prev": "2328906499",
+        "used": "2328906499",
+        "rule": "switch",
+        "stat": "1807042650",
+        "next": "2328906499",
+        "nextRule": "carried",
+        "cap": null
+      },
+      "liquiditySamples": [],
+      "poolCreatedAt": 1678929044,
+      "noMarketRun": null,
+      "orphan": null,
+      "refInputs": [
+        "67650386"
+      ],
+      "ref": "67650386",
+      "priceCapE18": "84562982",
+      "xenUsdE18": "57531815",
+      "curveBefore": {
+        "S": "0",
+        "hour": 0
+      },
+      "curveAfter": {
+        "S": "43904",
+        "hour": 499290
+      }
+    },
+    {
+      "chainId": 137,
+      "name": "Polygon",
+      "portal": "0x7b00f314aB48D223bee567181CA89c65126Bf6E9",
+      "fromBlockExclusive": 95721104,
+      "toBlock": 99431629,
+      "skipped": false,
+      "market": {
+        "spotE18": "22475765",
+        "refUsdE18": "22224725",
+        "priceSource": "reserve-weighted spot of 3 eligible pools",
+        "pools": [
+          {
+            "address": "0x97ffb2574257280e0fb2fa522345f0e81faae711",
+            "reserveUsd": "5055.21",
+            "createdAt": null
+          },
+          {
+            "address": "0x02a84f676b74e9061cf4b07856c01b68d711d134",
+            "reserveUsd": "220.88",
+            "createdAt": null
+          },
+          {
+            "address": "0x8bda6206ca3fed38c5943e41a4bddb31a9c61011a8d3bfbf9fd935a6923140a6",
+            "reserveUsd": "161.54",
+            "createdAt": null
+          }
+        ]
+      },
+      "totalSupply": "2481077598344174761354182519087766",
+      "missionsAt": "0",
+      "burnedAt": "0",
+      "L": {
+        "now": "2718814800",
+        "onChain": "4287428391",
+        "prev": "3308705100",
+        "used": "3308705100",
+        "rule": "switch",
+        "stat": "2718814800",
+        "next": "3308705100",
+        "nextRule": "carried",
+        "cap": null
+      },
+      "liquiditySamples": [],
+      "poolCreatedAt": 1665702631,
+      "noMarketRun": null,
+      "orphan": null,
+      "refInputs": [
+        "26891507"
+      ],
+      "ref": "26891507",
+      "priceCapE18": "33614383",
+      "xenUsdE18": "22475765",
+      "curveBefore": {
+        "S": "0",
+        "hour": 0
+      },
+      "curveAfter": {
+        "S": "0",
+        "hour": 0
+      }
+    },
+    {
+      "chainId": 8453,
+      "name": "Base",
+      "portal": "0x7b00f314aB48D223bee567181CA89c65126Bf6E9",
+      "fromBlockExclusive": 52748924,
+      "toBlock": 73333562,
+      "skipped": false,
+      "market": {
+        "spotE18": "10127267",
+        "refUsdE18": "10007717",
+        "priceSource": "reserve-weighted spot of 1 eligible pools",
+        "pools": [
+          {
+            "address": "0xe28f5637d009732259fcbb5cea23488a411a5ead",
+            "reserveUsd": "615.93",
+            "createdAt": null
+          }
+        ]
+      },
+      "totalSupply": "1399019470019670785472400080358781",
+      "missionsAt": "0",
+      "burnedAt": "0",
+      "L": {
+        "now": "307966450",
+        "onChain": "386415517",
+        "prev": "421877350",
+        "used": "421877350",
+        "rule": "switch",
+        "stat": "307966450",
+        "next": "421877350",
+        "nextRule": "carried",
+        "cap": null
+      },
+      "liquiditySamples": [],
+      "poolCreatedAt": 1693030127,
+      "noMarketRun": null,
+      "orphan": null,
+      "refInputs": [
+        "11939200"
+      ],
+      "ref": "11939200",
+      "priceCapE18": "14924000",
+      "xenUsdE18": "10127267",
+      "curveBefore": {
+        "S": "0",
+        "hour": 0
+      },
+      "curveAfter": {
+        "S": "0",
+        "hour": 0
+      }
+    },
+    {
+      "chainId": 43114,
+      "name": "Avalanche",
+      "portal": "0x7b00f314aB48D223bee567181CA89c65126Bf6E9",
+      "fromBlockExclusive": 97841119,
+      "toBlock": 103707192,
+      "skipped": false,
+      "market": {
+        "spotE18": "15358023",
+        "refUsdE18": "16444596",
+        "priceSource": "reserve-weighted spot of 2 eligible pools",
+        "pools": [
+          {
+            "address": "0x90fbfd28f16fa163b914be6b9b3eeeb1c3e02fe5",
+            "reserveUsd": "203.13",
+            "createdAt": null
+          },
+          {
+            "address": "0x5689aa012a0d1e4cb3f3a70d8cc9fdd2babdcde9",
+            "reserveUsd": "134.81",
+            "createdAt": null
+          }
+        ]
+      },
+      "totalSupply": "336346352490011460459664446690103",
+      "missionsAt": "0",
+      "burnedAt": "0",
+      "L": {
+        "now": "168968650",
+        "onChain": "155152538",
+        "prev": "378713200",
+        "used": "378713200",
+        "rule": "switch",
+        "stat": "155152538",
+        "next": "378713200",
+        "nextRule": "carried",
+        "cap": null
+      },
+      "liquiditySamples": [],
+      "poolCreatedAt": 1689233484,
+      "noMarketRun": null,
+      "orphan": null,
+      "refInputs": [
+        "26784827"
+      ],
+      "ref": "26784827",
+      "priceCapE18": "33481033",
+      "xenUsdE18": "15358023",
+      "curveBefore": {
+        "S": "0",
+        "hour": 0
+      },
+      "curveAfter": {
+        "S": "0",
+        "hour": 0
+      }
+    }
+  ],
+  "snapshot": {
+    "slot": 101950961,
+    "records": []
+  },
+  "burns": [
+    {
+      "chainId": 56,
+      "txHash": "0x5780751fb30eb90d11d0b3a758a0306721f0328e96bdd7b69f831d5e2a1589fd",
+      "logIndex": 611,
+      "blockNumber": 139731956,
+      "missionId": "1",
+      "pilot": "0xAC39F78a8E5d60269BF9085B20406B7d96B267dD",
+      "amountWei": "199606224000000000000000000",
+      "tier": 0,
+      "x1": "2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr",
+      "timestamp": 1797446899,
+      "medianE18": "54991296",
+      "lastCloseE18": "55465958",
+      "priceSource": "candles",
+      "priceE18": "54991296",
+      "priceRule": "median",
+      "xntMedianE18": "137304576575870002",
+      "xntLastCloseE18": "125541890611146983",
+      "xntSource": "candles",
+      "xntE18": "137304576575870002",
+      "xntRule": "median",
+      "hour": 499290,
+      "day": 59,
+      "backlog": false,
+      "operator": false,
+      "exception": null,
+      "spotMicro": "10976",
+      "valueMicro": "10975",
+      "base": "79931785",
+      "lp": "99914731",
+      "ent": "99914731",
+      "band": "0",
+      "senior": "99914731",
+      "basePaid": "99914731",
+      "bandPaid": "0",
+      "alloc": "99914731",
+      "lockedLp": "0",
+      "launchpadPaid": "99914731",
+      "split": false,
+      "converted": false,
+      "leafTier": 0
+    },
+    {
+      "chainId": 56,
+      "txHash": "0xb008e4e96e93ded3b106b7f521d8a3d9e5f7c348374a59c272f8291b7cf1ee3a",
+      "logIndex": 484,
+      "blockNumber": 139732295,
+      "missionId": "2",
+      "pilot": "0xAC39F78a8E5d60269BF9085B20406B7d96B267dD",
+      "amountWei": "199606224000000000000000000",
+      "tier": 0,
+      "x1": "2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr",
+      "timestamp": 1797447051,
+      "medianE18": "54991296",
+      "lastCloseE18": "55465958",
+      "priceSource": "candles",
+      "priceE18": "54991296",
+      "priceRule": "median",
+      "xntMedianE18": "137304576575870002",
+      "xntLastCloseE18": "125541890611146983",
+      "xntSource": "candles",
+      "xntE18": "137304576575870002",
+      "xntRule": "median",
+      "hour": 499290,
+      "day": 59,
+      "backlog": false,
+      "operator": false,
+      "exception": null,
+      "spotMicro": "10976",
+      "valueMicro": "10975",
+      "base": "79931785",
+      "lp": "99914731",
+      "ent": "99914731",
+      "band": "0",
+      "senior": "99914731",
+      "basePaid": "99914731",
+      "bandPaid": "0",
+      "alloc": "99914731",
+      "lockedLp": "0",
+      "launchpadPaid": "99914731",
+      "split": false,
+      "converted": false,
+      "leafTier": 0
+    },
+    {
+      "chainId": 56,
+      "txHash": "0x102dbeeec65e1cb2eb2e86393ed14c384451b01a06176d544539500eb5aef5f4",
+      "logIndex": 881,
+      "blockNumber": 139732482,
+      "missionId": "3",
+      "pilot": "0xAC39F78a8E5d60269BF9085B20406B7d96B267dD",
+      "amountWei": "199606224000000000000000000",
+      "tier": 0,
+      "x1": "2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr",
+      "timestamp": 1797447135,
+      "medianE18": "54991296",
+      "lastCloseE18": "55465958",
+      "priceSource": "candles",
+      "priceE18": "54991296",
+      "priceRule": "median",
+      "xntMedianE18": "137304576575870002",
+      "xntLastCloseE18": "125541890611146983",
+      "xntSource": "candles",
+      "xntE18": "137304576575870002",
+      "xntRule": "median",
+      "hour": 499290,
+      "day": 59,
+      "backlog": false,
+      "operator": false,
+      "exception": null,
+      "spotMicro": "10976",
+      "valueMicro": "10975",
+      "base": "79931785",
+      "lp": "99914731",
+      "ent": "99914731",
+      "band": "0",
+      "senior": "99914731",
+      "basePaid": "99914731",
+      "bandPaid": "0",
+      "alloc": "99914731",
+      "lockedLp": "0",
+      "launchpadPaid": "99914731",
+      "split": false,
+      "converted": false,
+      "leafTier": 0
+    },
+    {
+      "chainId": 56,
+      "txHash": "0xc4342bfd2da9213f49b7625fdc5af73265824820bbbe53131f694b3b644db362",
+      "logIndex": 872,
+      "blockNumber": 139732693,
+      "missionId": "4",
+      "pilot": "0xAC39F78a8E5d60269BF9085B20406B7d96B267dD",
+      "amountWei": "199606224000000000000000000",
+      "tier": 0,
+      "x1": "2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr",
+      "timestamp": 1797447230,
+      "medianE18": "54991296",
+      "lastCloseE18": "55465958",
+      "priceSource": "candles",
+      "priceE18": "54991296",
+      "priceRule": "median",
+      "xntMedianE18": "137304576575870002",
+      "xntLastCloseE18": "125541890611146983",
+      "xntSource": "candles",
+      "xntE18": "137304576575870002",
+      "xntRule": "median",
+      "hour": 499290,
+      "day": 59,
+      "backlog": false,
+      "operator": false,
+      "exception": null,
+      "spotMicro": "10976",
+      "valueMicro": "10975",
+      "base": "79931785",
+      "lp": "99914731",
+      "ent": "99914731",
+      "band": "0",
+      "senior": "99914731",
+      "basePaid": "99914731",
+      "bandPaid": "0",
+      "alloc": "99914731",
+      "lockedLp": "0",
+      "launchpadPaid": "99914731",
+      "split": false,
+      "converted": false,
+      "leafTier": 0
+    }
+  ],
+  "targets": [
+    {
+      "player": "2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr",
+      "tier": 0,
+      "target": "399658924"
+    }
+  ],
+  "leaves": [
+    {
+      "player": "2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr",
+      "tier": 0,
+      "score": "399658924"
+    }
+  ],
+  "totalScore": "399658924",
+  "root": "9015ba111e7c14de3499641ac5ad3675baec8a30da0e0ae0e35058af7d64ce10",
+  "rateCap": "1",
+  "legacy": {
+    "listing": {
+      "snapshotSha256": "2aea1f8243fe5fbd207483180dca6306b7e9d88bd6b8bda715cadcaa21fae047",
+      "listed": []
+    },
+    "leftover": "114974823",
+    "cap": "28743705",
+    "wanted": "0",
+    "paid": "0",
+    "topUps": [],
+    "used": []
+  },
+  "dataHash": "64c8ee2adb5d1a367011c1656238b44bb3abd6f47b64aa2b3cbcb63e630e5cc1",
+  "proofs": {
+    "2PfrVsiZh1tmfA5nUJcYhForVstn4p3sQrMqSCRT3wMr:0": []
+  },
+  "publish": {
+    "tx": "4W8KmM5hheGRDnqLcLqWkg1UNJYa3WzLrLDzS7Kjj7AUcdMHTpkLVTdiqvgTTiy36DyESpw84iu7XDLxcLqWZhwU",
+    "slot": 101951009,
+    "budget": "399658924",
+    "fullBudget": "399658924",
+    "dropReserve": "0",
+    "dropSlot": "101951013",
+    "freePoolBefore": "6431177522",
+    "publishedAt": 1797859199,
+    "blockTime": 1797859199,
+    "claims": {
+      "tipped": 1,
+      "dust": 0,
+      "heldUntil": 1798031999
+    },
+    "gate": {
+      "heldAt": 1797759777,
+      "releasedAt": 1797859198,
+      "reasons": [
+        "wallet-share",
+        "liquidity-samples-missing",
+        "liquidity-samples-missing",
+        "liquidity-samples-missing",
+        "liquidity-samples-missing",
+        "liquidity-samples-missing"
+      ]
+    }
+  }
+}

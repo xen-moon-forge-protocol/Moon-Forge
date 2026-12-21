@@ -29,5 +29,10 @@
       "text": "chain 43114: 0 recorded hourly liquidity samples in the last 7 days, 7 of the 7 days with fewer than 4 (fewer than 2 full days at the switch epoch, or none): its next L is carried, not moved by the build's own reading (D-13, F5)"
     }
   ],
-  "dataHash": "8b058379c986fe1ddf4f21d5acc7a71b1116a3d21cfd4af733e55552a67fb5b3"
+  "dataHash": "8b058379c986fe1ddf4f21d5acc7a71b1116a3d21cfd4af733e55552a67fb5b3",
+  "released": {
+    "at": 1797859198,
+    "by": "timer",
+    "tx": "4W8KmM5hheGRDnqLcLqWkg1UNJYa3WzLrLDzS7Kjj7AUcdMHTpkLVTdiqvgTTiy36DyESpw84iu7XDLxcLqWZhwU"
+  }
 }
