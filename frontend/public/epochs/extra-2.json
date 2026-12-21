@@ -67,5 +67,9 @@
     "usedPilots": []
   },
   "dataHash": "ddb8cf91c149a705704a2aadc30e356aa9f2fcbe582349aa40ea2cb154ab797c",
-  "proofs": {}
+  "proofs": {},
+  "publish": {
+    "tx": "5LQDqEk8tESSf1Rm7a9D9wtffTBWuFsk9YnEQG3vLMmAgrEVjUE7AhvZZq5v5hYNjQVdv3P2DU2AMFwam1U7UXdj",
+    "slot": 101951045
+  }
 }
