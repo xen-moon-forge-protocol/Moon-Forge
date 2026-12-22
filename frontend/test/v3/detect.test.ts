@@ -3,7 +3,7 @@ import * as anchor from '@coral-xyz/anchor';
 import { PublicKey, SystemProgram } from '@solana/web3.js';
 import idlV3 from '../../src/idl/moon_forge.v3.json';
 import epoch1 from '../../public/epochs/epoch-1.json';
-import index from '../../public/epochs/index.json';
+import publishedIndex from '../../public/epochs/index.json';
 import {
     EXTRA_STATE_PDA, PROGRAM_PK, boundaryHold, boundaryPosition, effective, newestEntry, overrideAllowed, parseOverride, readRewards, rewardsFrom, rulesFromAccount,
     v2EstimateAllowed, versionOfEpochFile, type DetectionState,
@@ -11,6 +11,9 @@ import {
 import { V3_PDAS } from '../../src/v3/constants';
 import { V3_BOUNDARY } from '../../src/v3/facts-v3';
 
+// the index as it stood in the v2 era (epoch 1 only), the state these boundary tests describe; the published index
+// has grown since (epoch 2 was the first v3 file, 2026-12-21)
+const index = { ...publishedIndex, epochs: (publishedIndex as any).epochs.filter((e: any) => e.epoch === 1) };
 const BN = anchor.BN;
 const coder = new anchor.BorshAccountsCoder(idlV3 as anchor.Idl);
 const extraStateBytes = async () => new Uint8Array(await coder.encode('ExtraState', {
@@ -47,8 +50,9 @@ describe('rules detection (program)', () => {
 });
 
 describe('rewards detection (newest epoch file)', () => {
-    it('today: epoch 1 is a version-2 file', () => {
+    it('the v2-era index: epoch 1 is a version-2 file; the published index has moved past it', () => {
         expect(newestEntry(index as any)?.epoch).toBe(1);
+        expect(newestEntry(publishedIndex as any)?.epoch).toBeGreaterThanOrEqual(2);
         expect(versionOfEpochFile(epoch1)).toBe(2);
     });
     it('a version-3 body with window and capacity = 3; a bare "version: 3" = unknown', () => {

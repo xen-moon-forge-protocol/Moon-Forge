@@ -2,7 +2,7 @@
 
 Copy-paste material for anyone who wants to talk about Moon Forge. Every claim below can be checked in the code and on-chain; please keep it that way. Nothing here describes a promised outcome, and nothing should.
 
-**Dated status (2026-12-22).** The final program upgrade is live since 2026-12-16; the program stays upgradeable until the freeze, earliest 2027-01-07, no later than 2027-01-15 ([IMMUTABILITY.md](../IMMUTABILITY.md#when-the-upgrade-authority-will-be-burned)). The oracle applies the v2 reward rules until the switch epoch; the v3 rules apply from the epoch published on or after 2026-12-20 ([POLICY-CHANGES.md](../POLICY-CHANGES.md)). On 2026-11-02 the reward pool held about 6.5 XNT, so a whole week could pay all burners together at most about 0.5 XNT (about 0.07 XNT a day). The site shows the live numbers before you burn.
+**Dated status (2026-12-22).** The final program upgrade is live since 2026-12-16; the program stays upgradeable until the freeze, earliest 2027-01-05, no later than 2027-01-15 ([IMMUTABILITY.md](../IMMUTABILITY.md#when-the-upgrade-authority-will-be-burned)). The oracle applies the v2 reward rules until the switch epoch; the v3 rules apply from the epoch published on or after 2026-12-20 ([POLICY-CHANGES.md](../POLICY-CHANGES.md)). On 2026-11-02 the reward pool held about 6.5 XNT, so a whole week could pay all burners together at most about 0.5 XNT (about 0.07 XNT a day). The site shows the live numbers before you burn.
 
 ## One line
 

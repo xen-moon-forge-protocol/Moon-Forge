@@ -39,7 +39,7 @@ Details for every step: [DEPLOY.md](DEPLOY.md). Status as of 2026-10-22. The v2 
 
 ## Communication
 - [ ] Post in XEN communities of the five supported chains: "One more path for XEN on Base, Optimism, Polygon, BSC and Avalanche → XNT on X1"; official links only; warn about clones; no paid promotion, nobody posting as someone else
-- [x] Test period and the conditions for burning the upgrade authority published ([IMMUTABILITY.md](IMMUTABILITY.md#when-the-upgrade-authority-will-be-burned)); rewritten on 2026-10-22 (proof plan + 14 stable days, with or without external users; earliest 2027-01-07, no later than 2027-01-15, the dates published on 2026-12-22)
+- [x] Test period and the conditions for burning the upgrade authority published ([IMMUTABILITY.md](IMMUTABILITY.md#when-the-upgrade-authority-will-be-burned)); rewritten on 2026-10-22 (proof plan + 14 stable days, with or without external users; earliest 2027-01-05, no later than 2027-01-15, the dates published on 2026-12-22, the earliest brought forward from 2027-01-07 the same day)
 - [ ] v3 switch notice: the date of the first v3 epoch (planned for November 2026) and the last v2 publish transaction, published at least one full epoch ahead
 - [ ] Final-upgrade announcement ≥ 7 days before the upgrade (`docs/UPGRADE-2026-11.md`: commit, hash procedure, changelog)
 - [ ] Before any release of copy: `node scripts/wording-check.mjs` passes (the `Wording` CI job: [docs/WORDING.md §6](docs/WORDING.md#6-the-ci-check)) and every new public claim has a row in [docs/CLAIMS.md](docs/CLAIMS.md)
@@ -48,4 +48,4 @@ Details for every step: [DEPLOY.md](DEPLOY.md). Status as of 2026-10-22. The v2 
 - [x] Final upgrade deployed with the announced hash (2026-12-16, slot 100797580)
 - [ ] Mainnet proof plan complete with transaction links (every front once, small amounts, with or without external users)
 - [ ] 14 consecutive daily health runs with no FAIL
-- [ ] `anchor idl erase-authority` + `solana program set-upgrade-authority … --final` in one session (earliest 2027-01-07; no later than 2027-01-15 on the then-current binary); both signatures recorded in SECURITY.md, IMMUTABILITY.md and the README
+- [ ] `anchor idl erase-authority` + `solana program set-upgrade-authority … --final` in one session (earliest 2027-01-05; no later than 2027-01-15 on the then-current binary); both signatures recorded in SECURITY.md, IMMUTABILITY.md and the README

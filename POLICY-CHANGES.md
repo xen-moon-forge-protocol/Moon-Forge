@@ -75,7 +75,7 @@ The mainnet proof plan ([docs/PROOF-2026-11.md](docs/PROOF-2026-11.md)) burns fr
 | X1 wallet (receives the burns) | P1 `9tifTpWYqb3vPajHxxEVLgzZHGnXCq7gyK3aVv7bLBFZ` |
 | EVM wallet (signs the burns) | P1_EVM `0x32d8273ee84a829106AD34E4484ad25E5C5bF77B`, a new wallet funded with gas by the portal deployer `0x593218E8dFb59De01e7e0E359646CcB8Ef3257A3` |
 | Range | burns stamped from 2026-12-23 00:00 UTC to before 2027-01-03 00:00 UTC |
-| Burns | Five burns. In the week paid by the epoch of 2026-12-27: Launchpad on Base and on BSC, Moon Landing on Polygon. In the week paid by the epoch of 2027-01-03: Launchpad on Avalanche, Orbit on Optimism |
+| Burns | Five burns, all in the week paid by the epoch of 2026-12-27: Launchpad on Base, BSC and Avalanche, Moon Landing on Polygon, Orbit on Optimism (until 2026-12-22 two of them were planned for the week of the 2027-01-03 epoch; moved so the proof plan closes before the earliest freeze date, 2027-01-05) |
 | Size limits | Each burn is worth at most US$0.0025 of XEN at the feed's reference price, and the proof burns of one week together are quoted at most 12% of that week's capacity (`capacity.cash` of the week-so-far feed). A burn is sent only with a binding quote from the kit that carries no refusal (the vesting tiers pass `allowVesting`) |
 | What the wallets receive | Everything the proof wallets hold when the plan ends, these burns' payouts included, is donated to the reward pool with `donate` (target 0), recorded in the plan |
 

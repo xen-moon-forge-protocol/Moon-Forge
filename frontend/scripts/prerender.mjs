@@ -345,7 +345,7 @@ function llmsTxt(F) {
 ${topBlocks(F).join('\n')}
 ${F.scale}
 
-Program: ${I.programId} (X1 mainnet, RPC ${I.x1Rpc}; source tag ${F.rules.program}). Burn portals: ${I.portal} (the same address on ${F.liveChains.map((c) => c.name).join(', ')}; Ethereum and PulseChain have no portal). Artifacts collection: ${I.collectionPda}. Upgradeable by the deploy key ${I.deployKey} until the freeze (earliest 2027-01-07, no later than 2027-01-15); no third-party audit (internal reviews are public). ${F.disambiguation[0]} ${F.disambiguation[1]} ${F.identityLine}
+Program: ${I.programId} (X1 mainnet, RPC ${I.x1Rpc}; source tag ${F.rules.program}). Burn portals: ${I.portal} (the same address on ${F.liveChains.map((c) => c.name).join(', ')}; Ethereum and PulseChain have no portal). Artifacts collection: ${I.collectionPda}. Upgradeable by the deploy key ${I.deployKey} until the freeze (earliest 2027-01-05, no later than 2027-01-15); no third-party audit (internal reviews are public). ${F.disambiguation[0]} ${F.disambiguation[1]} ${F.identityLine}
 
 ${F.position}
 
@@ -360,7 +360,7 @@ Rules described: program tag ${F.rules.program}, oracle ${F.rules.oracle}, valid
 - [Transparency](${site}transparency/): program and upgrade authority, vaults, who can do what, every fee
 - [Whitepaper](${site}whitepaper/): scoring, budget, tiers, games, Artifacts, trust model (full text: ${L.whitepaperMd})
 - [Final upgrade](${L.upgradeMd}): the dated announcement and changelog of the final program upgrade (live since ${F.rules.validFrom})
-- [What is fixed, and the freeze plan](${L.immutabilityMd}): who can do what today and after the upgrade key is burned (earliest 2027-01-07, no later than 2027-01-15)
+- [What is fixed, and the freeze plan](${L.immutabilityMd}): who can do what today and after the upgrade key is burned (earliest 2027-01-05, no later than 2027-01-15)
 - [Operators runbook](${L.operatorsMd}): how the community runs the oracle and the keeper, takes over a silent oracle seat, adds a chain, and what to do when something breaks
 - [Fork](${L.forkMd}): how to run a separate instance with its own program, portals and pool
 - [Full facts for AI readers](${L.llmsFull}): llms-full.txt
