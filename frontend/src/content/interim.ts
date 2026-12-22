@@ -32,7 +32,7 @@ export const INTERIM = {
      */
     upgradeWhen: 'live since 2026-12-16 (last-deploy slot 100797580)',
     /** When the upgrade key is burned (IMMUTABILITY.md: a separate, conditional step after the final upgrade). */
-    freezeWhen: 'between 2026-12-30 and 2026-12-31, on the published freeze conditions',
+    freezeWhen: 'between 2027-01-07 and 2027-01-15, on the published freeze conditions',
 } as const;
 
 /**

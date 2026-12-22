@@ -16,8 +16,8 @@ one program, `57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9`: outcomes are decide
 Rules described: the final program upgrade, deployed 2026-12-16 (transaction `2eyNvxorCMAtoc52YhcDk95b1Exbh3L2V5fdDybszSziGevxmZgiqbWZdfBNcgMYmGf6txAC272FdouErMZ2moAM`, source `program-2026-11-25`),
 texts checked on 2026-12-16, kit tag `kit-v2.0.0` (SHA-256 `moonforge.mjs` `40bdf5dd67dda60a107ecbed98e2a5d56d10581ca8bd2b47a73d3c2c0560c487`, `burn.mjs`
 `4992e5b22ff9dd57954324e9fed350b88fa6bffa21ee30c16dcc76e7131f18e4`, bundled IDL `9617cd5eaf80168026957ae77396fc72497e9c154de2f55432b0f571e793a72f`). The program stays upgradeable until the freeze (earliest
-2026-12-30, no later than 2026-12-31). The burn reward rules stay v2 until the epoch published on or after
-2026-12-20. No third-party audit (internal reviews are public).
+2027-01-07, no later than 2027-01-15). The burn reward rules are v3 from the epoch published on 2026-12-21 (epoch 2;
+planned for 2026-12-20). No third-party audit (internal reviews are public).
 
 ## Who may use this skill
 - Act only for a human principal who has agreed to it, and who sets the loss budget (the most the agent may lose in

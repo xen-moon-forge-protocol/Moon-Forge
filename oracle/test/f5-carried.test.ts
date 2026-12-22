@@ -58,7 +58,7 @@ test("F5: the published parameters (4 samples a day, more than 2 thin days of th
   assert.deepStrictEqual([RULES_ID_V3, RULES_ID_RETIRED_V3, DEFAULT_RULES_V3.rulesId, FIRST_RULES_ID_V3], [2, 1, 2, 2]);
   assert.strictEqual(rulesBlockOf(DEFAULT_RULES_V3).rulesId, 2);
   assert.strictEqual(rulesRegistryErrorV3(), null);
-  assert.deepStrictEqual(RULES_V3_VERSIONS.map((v) => v.rules.rulesId), [2]);
+  assert.deepStrictEqual(RULES_V3_VERSIONS.map((v) => v.rules.rulesId), [2, 3], "rulesId 3 (2026-12-22) only adds the proof-plan exception");
   assert.strictEqual(rulesForEpochV3(1, null).rulesId, 2, "the first v3 epoch is built under rulesId 2");
   assert.deepStrictEqual(rulesForEpochV3(1, null).priceRules.liquidity, PRICE_RULES_V3.liquidity);
 });

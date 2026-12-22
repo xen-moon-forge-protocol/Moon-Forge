@@ -1,6 +1,6 @@
 # Final program upgrade: technical specification
 
-*Status 2026-12-16: deployed on 2026-12-16 (transaction `2eyNvxorCMAtoc52YhcDk95b1Exbh3L2V5fdDybszSziGevxmZgiqbWZdfBNcgMYmGf6txAC272FdouErMZ2moAM`, slot 100797580, executable hash `802f5769158e5f5198c77abdc66ef45bf7ec7ac40c746575013026852cf61800`, source `a318c7a`, tag `program-2026-11-25`; the program account was extended to the binary's size on 2026-12-02). The program is upgradeable until the freeze (earliest 2026-12-30, no later than 2026-12-31). This file describes the program as deployed; the announcement with the review procedure, the changelog and the exit table is [UPGRADE-2026-11.md](../UPGRADE-2026-11.md).*
+*Status 2026-12-22: deployed on 2026-12-16 (transaction `2eyNvxorCMAtoc52YhcDk95b1Exbh3L2V5fdDybszSziGevxmZgiqbWZdfBNcgMYmGf6txAC272FdouErMZ2moAM`, slot 100797580, executable hash `802f5769158e5f5198c77abdc66ef45bf7ec7ac40c746575013026852cf61800`, source `a318c7a`, tag `program-2026-11-25`; the program account was extended to the binary's size on 2026-12-02). The program is upgradeable until the freeze (earliest 2027-01-07, no later than 2027-01-15). This file describes the program as deployed; the announcement with the review procedure, the changelog and the exit table is [UPGRADE-2026-11.md](../UPGRADE-2026-11.md).*
 
 Program `57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9`, Anchor 0.32.1, X1 mainnet. The source of truth is the code: `programs/moon-forge/src/` at the commit above. Where this file and the code differ, the code wins and this file is wrong.
 

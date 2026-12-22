@@ -1,6 +1,6 @@
 # Moon Forge Artifacts
 
-*Status 2026-12-16: rules of the program as upgraded on 2026-12-16 (transaction `2eyNvxorCMAtoc52YhcDk95b1Exbh3L2V5fdDybszSziGevxmZgiqbWZdfBNcgMYmGf6txAC272FdouErMZ2moAM`). The program is upgradeable until the freeze (earliest 2026-12-30, no later than 2026-12-31). The weekly rebate described below is paid by the v3 oracle, from the epoch published on or after 2026-12-20.*
+*Status 2026-12-22: rules of the program as upgraded on 2026-12-16 (transaction `2eyNvxorCMAtoc52YhcDk95b1Exbh3L2V5fdDybszSziGevxmZgiqbWZdfBNcgMYmGf6txAC272FdouErMZ2moAM`). The program is upgradeable until the freeze (earliest 2027-01-07, no later than 2027-01-15). The weekly rebate described below is paid by the v3 oracle, from the epoch published on or after 2026-12-20.*
 
 Artifacts are Metaplex Core NFTs in the collection `7Re1n5DsnvyJnDTiaaZZ1f9G9REPRwb2Br7SYVYCfpzK` (PDA `["collection"]` of the program `57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9`). Their update authority is the program PDA `["artifact_authority"]` (`5BHQBgoTjUMhwkzTKtcgZPQEuwWkEcrRNZERNcm9Nzx1`); no person holds it. An asset outside this collection is not a Moon Forge Artifact, whatever its name or image.
 

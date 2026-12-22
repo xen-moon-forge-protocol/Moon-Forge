@@ -1,6 +1,6 @@
 # What is fixed and what is not
 
-*Status 2026-12-16. The final program upgrade is live since 2026-12-16 (transaction `2eyNvxorCMAtoc52YhcDk95b1Exbh3L2V5fdDybszSziGevxmZgiqbWZdfBNcgMYmGf6txAC272FdouErMZ2moAM`, executable hash `802f5769158e5f5198c77abdc66ef45bf7ec7ac40c746575013026852cf61800`, [docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md)). The program is still upgradeable: the authority is held by a key kept offline, never in GitHub, and is planned to be burned on the conditions below, earliest 2026-12-30, no later than 2026-12-31. The oracle runs the v2 reward rules until the switch epoch; the v3 rules apply from the epoch published on or after 2026-12-20 ([POLICY-CHANGES.md](POLICY-CHANGES.md)).*
+*Status 2026-12-22. The final program upgrade is live since 2026-12-16 (transaction `2eyNvxorCMAtoc52YhcDk95b1Exbh3L2V5fdDybszSziGevxmZgiqbWZdfBNcgMYmGf6txAC272FdouErMZ2moAM`, executable hash `802f5769158e5f5198c77abdc66ef45bf7ec7ac40c746575013026852cf61800`, [docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md)). The program is still upgradeable: the authority is held by a key kept offline, never in GitHub, and is planned to be burned on the conditions below, earliest 2027-01-07, no later than 2027-01-15. The oracle runs the v2 reward rules until the switch epoch; the v3 rules apply from the epoch published on or after 2026-12-20 ([POLICY-CHANGES.md](POLICY-CHANGES.md)).*
 
 | Item | Where | Changeable? |
 |---|---|---|
@@ -31,7 +31,7 @@ The Transparency page of the site reads the same values from the chain.
 
 ## Who can do what: status today and after the freeze
 
-| | Now (upgrade live, before the freeze) | After the freeze (planned; earliest 2026-12-30) |
+| | Now (upgrade live, before the freeze) | After the freeze (planned; earliest 2027-01-07) |
 |---|---|---|
 | **Fixed** | The five EVM portals. Under the upgraded program: the airdrop root, the collection royalty, every published epoch's root and data hash. | Plus the program itself: no upgrade authority and no IDL authority, so every constant, split, odd, bound and vault rule is final. |
 | **Who can change the program** | One upgrade authority, moved at the upgrade to a key kept offline, never in GitHub (also the IDL authority; address: [SECURITY.md, Role registry](SECURITY.md#role-registry)), used once more: to sign the freeze, or a corrective upgrade announced like the final one if the observation period finds a defect. | Nobody. |
@@ -81,7 +81,7 @@ The site (GitHub Pages), the scheduled oracle, keeper and health runs (GitHub Ac
 
 ## When the upgrade authority will be burned
 
-Earliest **2026-12-30**, and only once all of these hold:
+Earliest **2027-01-07**, and only once all of these hold:
 
 1. **The final upgrade is live**, announced with its source and changelog at least 7 days before it and its binary hash at least 48 hours before it: done on 2026-12-16 ([docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md); earlier notices promised the hash 7 days ahead, see its section 3.9), and the Artifact metadata it compiles is on Arweave.
 2. **The mainnet proof plan is complete**, with a record for every row in [docs/PROOF-2026-11.md](docs/PROOF-2026-11.md): every front exercised on mainnet with small amounts from wallets created for the proof plan, except the rows that state why they are proven on a local validator or a fork of mainnet accounts instead (a mainnet void or seat take would delay real burners, the project lacks the role, or the operator policy forbids the step; house bets and a decided Jackpot round while no house keeper is armed on mainnet). **With or without external users:** the freeze does not wait for anyone else's burns, and the proof plan's transactions are the project's own tests, not evidence of demand.
@@ -89,7 +89,9 @@ Earliest **2026-12-30**, and only once all of these hold:
 
 Then, in one session: the on-chain bytes are compared with a reproducible build of the published source, a final IDL upgrade is made only if its text changed, and the IDL authority is erased and the upgrade authority removed in one transaction signed by the deploy key (`scripts/upgrade/s9.mjs`; the same effect as `anchor idl erase-authority` and `solana program set-upgrade-authority … --final`, but both together or neither). Both transactions are recorded in this file, SECURITY.md, the README and the site.
 
-**No later than 2026-12-31.** If the proof plan or the 14 stable days are not complete by then, the authority is burned on that date on the binary then deployed, with any front whose proof row is missing delisted from the site and the gap stated in the freeze record; or a later fixed date is published before 2026-12-31 with the same rule. The freeze cannot slip without a date.
+**No later than 2027-01-15.** If the proof plan or the 14 stable days are not complete by then, the authority is burned on that date on the binary then deployed, with any front whose proof row is missing delisted from the site and the gap stated in the freeze record; or a later fixed date is published before 2027-01-15 with the same rule. The freeze cannot slip without a date.
+
+*Schedule change of 2026-12-22.* Until 2026-12-22 the dates here were earliest 2026-12-30 and no later than 2026-12-31, and a later fixed date could be published before 2026-12-31 with the same rule; that rule was used. The announcement step of the first v3 epoch (published 2026-12-21) failed, the daily health check showed FAIL on 2026-12-21, and the 14 stable days restart on 2026-12-22 (the 14th is 2027-01-04); the mainnet proof plan had not started. Nothing else changes ([docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md#schedule-change-2026-12-22)).
 
 ## After the freeze
 

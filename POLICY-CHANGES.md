@@ -65,6 +65,20 @@ The operator is the role that runs the oracle and the site for this project. Wal
 - The operator has no priority over other burners and no access to capacity, quotes or data that other burners do not have; the architect's income (none of it from burns or claims) is listed in [ARCHITECT.md](ARCHITECT.md).
 - Epoch 1 (2026-10-18) contained a single burn. A single burn is not evidence of demand, and no epoch is presented as such.
 
+### Proof-plan exception (published 2026-12-22)
+
+The mainnet proof plan ([docs/PROOF-2026-11.md](docs/PROOF-2026-11.md)) burns from a wallet the operator controls. It is listed here before its first burn, and in the rules block of every epoch from epoch 3 on (rules version 3 in `oracle/src/rules-v3.ts`):
+
+| Field | Value |
+|---|---|
+| Exception name | `proof-plan-2026-12` |
+| X1 wallet (receives the burns) | P1 `9tifTpWYqb3vPajHxxEVLgzZHGnXCq7gyK3aVv7bLBFZ` |
+| EVM wallet (signs the burns) | P1_EVM `0x32d8273ee84a829106AD34E4484ad25E5C5bF77B`, a new wallet funded with gas by the portal deployer `0x593218E8dFb59De01e7e0E359646CcB8Ef3257A3` |
+| Range | burns stamped from 2026-12-23 00:00 UTC to before 2027-01-03 00:00 UTC |
+| Burns | Launchpad on Base, BSC and Avalanche; Orbit on Optimism; Moon Landing on Polygon; one more Launchpad burn on Base after the epoch of 2026-12-27 (the extra-pot row). Six burns, each worth at most US$0.05 at the time of the burn |
+
+Inside the range these burns rank like any other burn of the week and are flagged `exception: "proof-plan-2026-12"` in the epoch file; outside it the wallet ranks last like every other operator wallet. The other proof wallets, P2 `HZftFD5FvHGGqBQz47r4PXfxhETwBLvpGVpqNBALBGNL` and P3 `HbovacqQcBbpyE4epVbBavxcbj6SoZ1FYrvGANm5FeKG`, receive no burns. The burns take a few cents' worth of the week's capacity; they are the project's own tests, not usage by third parties.
+
 ## History
 
 | Date (UTC) | Change | Applies from | Notice |
@@ -74,4 +88,5 @@ The operator is the role that runs the oracle and the site for this project. Wal
 | 2026-11-26 | No rule change: the final program upgrade moved from 2026-11-25 to 2026-12-02 (that window was not used; nothing was signed or sent), so the first v3 epoch is planned for Sunday 2026-12-06; burns made after the last v2 publication keep their place and their own time and wait for it | unchanged (the first epoch published on or after 2026-11-29) | [docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md#schedule-change-2026-11-26) |
 | 2026-12-02 | No rule change: the final program upgrade moved from 2026-12-02 to 2026-12-09 (that window was used but not completed: the program account was extended, the new binary was not written in time and no deploy was attempted; the program code did not change), so the first v3 epoch is planned for Sunday 2026-12-13; burns made after the last v2 publication keep their place and their own time and wait for it | unchanged (the first epoch published on or after 2026-11-29) | [docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md#schedule-change-2026-12-02) |
 | 2026-12-10 | No rule change: the final program upgrade moved from 2026-12-09 to 2026-12-16 (that window was not used; nothing was signed or sent and the program did not change), so the first v3 epoch is planned for Sunday 2026-12-20; burns made after the last v2 publication keep their place and their own time and wait for it | unchanged (the first epoch published on or after 2026-11-29) | [docs/UPGRADE-2026-11.md](docs/UPGRADE-2026-11.md#schedule-change-2026-12-10) |
+| 2026-12-22 | No reward-rule change: the proof-plan wallet is listed as the named exception of the operator policy ([above](#proof-plan-exception-published-2026-12-22)), published before its first burn as that policy requires. Rules version 3 records it; no other burn ranks or is valued differently (an unlisted wallet would rank exactly as the exception does inside its range) | epoch 3 (the first epoch published after 2026-12-22) | this file (2026-12-22) |
 | 2026-11-02 | Legacy Pilot ([above](#legacy-pilot-announced-2026-11-02)): a one-time top-up for addresses that burned XEN before 2026-11-01, paid only from what normal payouts leave unused | the first v3 epoch, if its list's sha256 is pinned before that epoch is built; otherwise a later rules version | this file (2026-11-02) |

@@ -290,7 +290,7 @@ The portal is the same contract on all five, deployed 2026-10-07, source verifie
 
 ## 8. Nobody in control after the freeze
 
-**Today** the X1 program can still be replaced by one upgrade key: since the final upgrade (2026-12-16) it is the deploy key `DGeGqSjsdWK385DmFYmy2ZKpoebEur3ZQrSiVPn6Ah7X`, held by the anonymous builder, kept offline and never in GitHub; until the freeze that key could replace the code, including code that moves the pools. It is used once more, for the **freeze**: the upgrade authority and the IDL authority are burned, earliest **2026-12-30**, after the mainnet proof plan and 14 stable days, and no later than **2026-12-31** ([IMMUTABILITY.md](../IMMUTABILITY.md)). The builder leaves after the freeze. The portals are already immutable.
+**Today** the X1 program can still be replaced by one upgrade key: since the final upgrade (2026-12-16) it is the deploy key `DGeGqSjsdWK385DmFYmy2ZKpoebEur3ZQrSiVPn6Ah7X`, held by the anonymous builder, kept offline and never in GitHub; until the freeze that key could replace the code, including code that moves the pools. It is used once more, for the **freeze**: the upgrade authority and the IDL authority are burned, earliest **2027-01-07**, after the mainnet proof plan and 14 stable days, and no later than **2027-01-15** ([IMMUTABILITY.md](../IMMUTABILITY.md)). The builder leaves after the freeze. The portals are already immutable.
 
 **After the freeze, no key can:**
 

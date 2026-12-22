@@ -47,10 +47,30 @@ const { programHash: _ph, ...RULES_0 } = DEFAULT_RULES_V3;
 const RULES_1: Omit<RulesBlockV3, "programHash"> = { ...RULES_0, ...legacyRulesPatch() };
 
 /**
- * Append-only. rulesId 2: the rules of the first v3 epoch (tip minimum 0.2 XNT final, every leaf claimed, no operator
- * wallet yet, the D-13 "carried" rule of F5, the Legacy Pilot once its snapshot is pinned).
+ * rulesId 3 (POLICY-CHANGES.md, 2026-12-22): rulesId 2 plus the proof-plan wallet as the named exception of the operator
+ * policy (PROOF_BURN_RULE (c)), published before its first burn. Its burns stamped in [fromTs, untilTs) rank like any
+ * other burn and are flagged with the exception's name; outside the range they rank last. No other burn ranks or is
+ * valued differently: an unlisted wallet would rank exactly like the exception does inside its range.
  */
-export const RULES_V3_VERSIONS: readonly RulesVersionV3[] = Object.freeze([{ fromEpoch: null, announced: null, rules: RULES_1 }]);
+const PROOF_P1_X1 = "9tifTpWYqb3vPajHxxEVLgzZHGnXCq7gyK3aVv7bLBFZ";
+const RULES_2: Omit<RulesBlockV3, "programHash"> = {
+  ...RULES_1,
+  rulesId: FIRST_RULES_ID_V3 + 1,
+  operatorWallets: {
+    ...RULES_1.operatorWallets,
+    exceptions: [{ name: "proof-plan-2026-12", wallets: [PROOF_P1_X1], fromTs: 1797984000 /* 2026-12-23 00:00 UTC */, untilTs: 1798934400 /* 2027-01-03 00:00 UTC */, published: "2026-12-22" }],
+  },
+};
+
+/**
+ * Append-only. rulesId 2: the rules of the first v3 epoch (tip minimum 0.2 XNT final, every leaf claimed, no operator
+ * wallet yet, the D-13 "carried" rule of F5, the Legacy Pilot once its snapshot is pinned). rulesId 3: from epoch 3 (the
+ * first epoch after the notice of 2026-12-22), the proof-plan exception above.
+ */
+export const RULES_V3_VERSIONS: readonly RulesVersionV3[] = Object.freeze([
+  { fromEpoch: null, announced: null, rules: RULES_1 },
+  { fromEpoch: 3, announced: "2026-12-22", rules: RULES_2 },
+]);
 
 /** Why a registry is not usable (null when it is): rulesIds 2, 3, … in order, each a valid block, epochs increasing. */
 export function rulesRegistryErrorV3(versions: readonly RulesVersionV3[] = RULES_V3_VERSIONS): string | null {

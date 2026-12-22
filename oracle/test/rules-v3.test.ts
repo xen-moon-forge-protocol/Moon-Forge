@@ -275,7 +275,15 @@ test("CF-22: publishAgeError refuses a publication more than MAX_PUBLISH_LAG aft
 
 test("rules-v3.ts: the registry is append-only, versioned, and says which block an epoch carries", () => {
   assert.strictEqual(rulesRegistryErrorV3(), null);
-  assert.strictEqual(RULES_V3_VERSIONS.length, 1, "one version only today: rulesId 2 (F5 replaced rulesId 1 before any v3 epoch)");
+  assert.strictEqual(RULES_V3_VERSIONS.length, 2, "rulesId 2 (F5 replaced rulesId 1 before any v3 epoch) and rulesId 3 (the proof-plan exception, 2026-12-22)");
+  // rulesId 3: rulesId 2 plus exactly one dated exception (P1, published before its range starts); nothing else differs
+  const r3 = RULES_V3_VERSIONS[1];
+  assert.deepStrictEqual([r3.fromEpoch, r3.announced, r3.rules.rulesId], [3, "2026-12-22", 3]);
+  assert.deepStrictEqual({ ...r3.rules, rulesId: 2, operatorWallets: { ...r3.rules.operatorWallets, exceptions: [] } }, RULES_V3_VERSIONS[0].rules, "only the exception differs");
+  assert.deepStrictEqual(r3.rules.operatorWallets.exceptions, [{ name: "proof-plan-2026-12", wallets: ["9tifTpWYqb3vPajHxxEVLgzZHGnXCq7gyK3aVv7bLBFZ"], fromTs: 1797984000, untilTs: 1798934400, published: "2026-12-22" }]);
+  assert.strictEqual(rulesForEpochV3(2, null).rulesId, 2, "epoch 2 (published 2026-12-21) stays under rulesId 2");
+  assert.strictEqual(rulesForEpochV3(3, null).rulesId, 3);
+  const BASE = RULES_V3_VERSIONS.slice(0, 1);
   assert.strictEqual(FIRST_RULES_ID_V3, 2);
   assert.strictEqual(RULES_V3_VERSIONS[0].rules.rulesId, 2);
   assert.strictEqual(rulesForEpochV3(1, null).rulesId, 2, "the first v3 epoch is built under rulesId 2");
@@ -283,30 +291,30 @@ test("rules-v3.ts: the registry is append-only, versioned, and says which block 
   assert.match(String(rulesRegistryErrorV3([{ ...RULES_V3_VERSIONS[0], rules: { ...RULES_V3_VERSIONS[0].rules, rulesId: 1 } }])), /rules version 2: .*rulesId 1 was replaced/);
   // the Legacy Pilot is armed (LEGACY_SNAPSHOT_SHA256 pinned): the block of the first v3 epoch is the default block plus its member
   assert.notStrictEqual(LEGACY_SNAPSHOT_SHA256, null);
-  assert.deepStrictEqual(rulesForEpochV3(17, null), rulesBlockOf({ ...DEFAULT_RULES_V3, ...legacyRulesPatch() }));
+  assert.deepStrictEqual(rulesForEpochV3(17, null, BASE), rulesBlockOf({ ...DEFAULT_RULES_V3, ...legacyRulesPatch() }));
   assert.strictEqual(rulesForEpochV3(17, "ab".repeat(32)).programHash, "ab".repeat(32), "the pinned binary's hash");
   assert.strictEqual(RULES_V3_VERSIONS[0].rules.operatorWallets.wallets.length, 0, "no operator wallet is listed until the operator publishes one");
   const v2: RulesVersionV3 = { fromEpoch: 20, announced: "2027-02-01", rules: { ...RULES_V3_VERSIONS[0].rules, rulesId: 3, operatorWallets: { rule: "rank-last", wallets: [wallet(9)], exceptions: [] } } };
-  const reg = [...RULES_V3_VERSIONS, v2];
+  const reg = [...BASE, v2];
   assert.strictEqual(rulesRegistryErrorV3(reg), null);
   assert.strictEqual(rulesForEpochV3(19, null, reg).rulesId, 2);
   assert.strictEqual(rulesForEpochV3(20, null, reg).rulesId, 3);
-  assert.match(String(rulesRegistryErrorV3([...RULES_V3_VERSIONS, { ...v2, rules: { ...v2.rules, rulesId: 4 } }])), /has rulesId 4/);
-  assert.match(String(rulesRegistryErrorV3([...RULES_V3_VERSIONS, { ...v2, announced: null }])), /YYYY-MM-DD/);
+  assert.match(String(rulesRegistryErrorV3([...BASE, { ...v2, rules: { ...v2.rules, rulesId: 4 } }])), /has rulesId 4/);
+  assert.match(String(rulesRegistryErrorV3([...BASE, { ...v2, announced: null }])), /YYYY-MM-DD/);
   assert.match(String(rulesRegistryErrorV3([{ ...RULES_V3_VERSIONS[0], fromEpoch: 3 }])), /from the first v3 epoch/);
-  assert.match(String(rulesRegistryErrorV3([...RULES_V3_VERSIONS, v2, { ...v2, rules: { ...v2.rules, rulesId: 4 } }])), /not after the previous version's/);
+  assert.match(String(rulesRegistryErrorV3([...BASE, v2, { ...v2, rules: { ...v2.rules, rulesId: 4 } }])), /not after the previous version's/);
   // a file carries exactly the version in force for its epoch (the vector worlds are built under the block without the
   // Legacy Pilot member, so they are checked against that registry; under the pinned registry they are not the rules in force)
   const { legacyPilot: _lp, ...unarmedRules } = RULES_V3_VERSIONS[0].rules as RulesBlockV3;
   const unarmed: RulesVersionV3[] = [{ ...RULES_V3_VERSIONS[0], rules: unarmedRules }];
   const f = world("x010-counters-t134-supply").epochs[1].file;
   assert.strictEqual(rulesInForceErrorV3(f, null, unarmed), null);
-  assert.match(String(rulesInForceErrorV3(f, null)), /not the rules version in force/, "a file without the Legacy Pilot member is not the pinned rules");
+  assert.match(String(rulesInForceErrorV3(f, null, BASE)), /not the rules version in force/, "a file without the Legacy Pilot member is not the pinned rules");
   const regU: RulesVersionV3[] = [...unarmed, { ...v2, rules: { ...unarmedRules, rulesId: 3, operatorWallets: v2.rules.operatorWallets } }];
   assert.strictEqual(rulesRegistryErrorV3(regU), null);
   assert.strictEqual(rulesInForceErrorV3(f, null, regU), null, "epoch 2 is before version 2's first epoch");
   assert.match(String(rulesInForceErrorV3({ ...f, epoch: 20 }, null, regU)), /records rules 2, not the rules version in force for it \(3\)/);
-  assert.match(String(rulesInForceErrorV3(world("d18-operator-exception").epochs[0].file, null)), /not the rules version in force/, "a block that is not a published version");
+  assert.match(String(rulesInForceErrorV3(world("d18-operator-exception").epochs[0].file, null, BASE)), /not the rules version in force/, "a block that is not a published version");
   assert.match(String(rulesInForceErrorV3({ epoch: 3 }, null)), /has no rules block/);
 });
 
