@@ -19,7 +19,7 @@ import * as path from "path";
 import { CHAINS } from "../src/config";
 import { EpochFile } from "../src/epoch";
 import { verifyExtraFile } from "../src/extra";
-import { heartbeatText, xLength } from "../src/announce";
+import { epochTextV3, heartbeatText, xLength } from "../src/announce";
 import {
   extraVoidFullBudgetV3, isColdV3, seatBondV3, seatWalkV3, takeDelayV3, takeKeysErrorV3, takeSeatIxV3, VOID_BOND_MIN, voidBondV3, voidDecisionV3, voidGateErrorV3, voidIxV3,
   voidRequiredV3,
@@ -241,6 +241,23 @@ test("heartbeat: the announcement says what happened, nothing more (no entry, bu
   assert(/heartbeat/.test(t) && /budget 0 XNT/.test(t) && /nothing paid/.test(t), t);
   assert(xLength(t) <= 280, `${xLength(t)} characters`);
   assert(!/yield|profit|return|earn|invest/i.test(t), "no investment wording");
+});
+
+test("epoch post: the real first v3 epoch and a worst case both fit a post (epoch 2 came to 400 characters)", () => {
+  const e2 = JSON.parse(fs.readFileSync(path.join(__dirname, "../../frontend/public/epochs/epoch-2.json"), "utf8"));
+  const t2 = epochTextV3(e2);
+  assert(xLength(t2) <= 280 && /Epoch 2 published/.test(t2) && /Claims open 2026-12-23 13:19 UTC/.test(t2), `${xLength(t2)}: ${t2}`);
+  const ids = [10, 56, 137, 8453, 43114];
+  const worst = {
+    ...e2, epoch: 104,
+    burns: Array.from({ length: 1500 }, (_, i) => ({ chainId: ids[i % 5] })), leaves: Array.from({ length: 999 }, () => ({})),
+    chains: [{ name: "Avalanche", skipped: true }, { name: "Optimism", skipped: true }],
+    capacity: { ...e2.capacity, base: "123456789012", bandPaid: "9876543210", lockedMissions: 321, splitMissions: 45, convertedMissions: 67 },
+    publish: { ...e2.publish, budget: "999999999999", claims: { claimed: 987, failed: 12 } },
+  };
+  const tw = epochTextV3(worst);
+  assert(xLength(tw) <= 280 && /Epoch 104/.test(tw) && /987 of 999/.test(tw), `${xLength(tw)}: ${tw}`);
+  assert(!/yield|profit|return|earn|invest/i.test(t2 + tw), "no investment wording");
 });
 
 // ── 2. the oracle seat client (seat.rs mirrors) ────────────────────────────────────────────────────

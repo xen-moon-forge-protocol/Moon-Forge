@@ -112,6 +112,36 @@ export function heartbeatText(last: { epoch: number; chains?: { skipped?: boolea
   ].join("\n");
 }
 
+/**
+ * The post for a paying v3 epoch. The first v3 epoch (2026-12-21) came to 400 characters and was refused, so the text
+ * tries shorter forms in turn and posts the first that fits X's limit: without the missions line, without a budget equal
+ * to what was paid, with the short claims line, and with the short burns line.
+ */
+export function epochTextV3(last: any): string {
+  const chains = [...new Set((last.burns ?? []).map((b: any) => CHAINS.find((c) => c.chainId === b.chainId)?.name).filter(Boolean))];
+  const budget = last.publish?.budget ? Number(BigInt(last.publish.budget)) / XNT : null;
+  // v3 fields: paid from the cash capacity, missions locked on their own tier, skipped chains (their burns wait)
+  const paid = Number(BigInt(last.capacity.base) + BigInt(last.capacity.bandPaid)) / XNT;
+  const skipped = (last.chains ?? []).filter((c: any) => c.skipped).map((c: any) => short(String(c.name)));
+  const counts = `${(last.burns ?? []).length} burns on ${chains.map((n) => short(String(n))).join(", ") || "-"}, ${(last.leaves ?? []).length} entries`;
+  const claims = claimsLineV3(last.publish as { claims?: { claimed?: number; failed?: number } } | undefined, (last.leaves ?? []).length);
+  const held = last.publish?.claims?.heldUntil;
+  const shortClaims = typeof held === "number" && last.publish?.claims?.claimed === undefined
+    ? `• Claims open ${new Date(held * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC (48-h hold), then the keeper claims for each burner`
+    : claims.replace(/[;.] [Rr]oot and data hash on-chain.*$/, "").replace(/ for their burners so far \((\d+) failed, the keeper retries them\)/, " so far ($1 failed, retried)");
+  const budgetNote = budget !== null && xnt(budget) !== xnt(paid) ? ` (budget ${xnt(budget)} XNT)` : "";
+  const missions = `• ${last.capacity.lockedMissions} missions locked (${last.capacity.splitMissions ?? 0} in part), ${last.capacity.convertedMissions} paid as Launchpad${skipped.length ? `; ${skipped.join(", ")} read next week` : ""}`;
+  const head = `Epoch ${last.epoch} published on X1 (rewards v3).`;
+  const tail = `Check your claim: ${SITE}missions`;
+  const forms = [
+    [head, `• ${counts}, ${xnt(paid)} XNT paid from this week's capacity${budget !== null ? ` (budget ${xnt(budget)} XNT)` : ""}`, missions, claims, tail],
+    [head, `• ${counts}, ${xnt(paid)} XNT paid from this week's capacity${budgetNote}`, claims, tail],
+    [head, `• ${counts}, ${xnt(paid)} XNT paid from this week's capacity${budgetNote}`, shortClaims, tail],
+    [head, `• ${counts}, ${xnt(paid)} XNT paid${budgetNote}${skipped.length ? `; ${skipped.join(", ")} next week` : ""}`, shortClaims, tail],
+  ].map((l) => l.join("\n"));
+  return forms.find((t) => xLength(t) <= 280) ?? forms[forms.length - 1];
+}
+
 async function epochText(): Promise<string | null> {
   const last = publishedEpochs().pop();
   if (!last?.publish?.tx) return null;
@@ -120,19 +150,7 @@ async function epochText(): Promise<string | null> {
   const chains = [...new Set((last.burns ?? []).map((b: any) => CHAINS.find((c) => c.chainId === b.chainId)?.name).filter(Boolean))];
   const budget = last.publish.budget ? Number(BigInt(last.publish.budget)) / XNT : null;
   if (isV3(last) && last.heartbeat === true) return heartbeatText(last);
-  if (isV3(last)) {
-    // v3 fields: paid from the cash capacity, missions locked on their own tier, skipped chains (their burns wait)
-    const paid = Number(BigInt(last.capacity.base) + BigInt(last.capacity.bandPaid)) / XNT;
-    const skipped = (last.chains ?? []).filter((c: any) => c.skipped).map((c: any) => short(String(c.name)));
-    const lines = [
-      `Epoch ${last.epoch} published on X1 (rewards v3).`,
-      `• ${(last.burns ?? []).length} burns on ${chains.map((n) => short(String(n))).join(", ") || "-"}, ${(last.leaves ?? []).length} entries, ${xnt(paid)} XNT paid from this week's capacity${budget !== null ? ` (budget ${xnt(budget)} XNT)` : ""}`,
-      `• ${last.capacity.lockedMissions} missions locked (${last.capacity.splitMissions ?? 0} in part), ${last.capacity.convertedMissions} paid as Launchpad${skipped.length ? `; ${skipped.join(", ")} read next week` : ""}`,
-      claimsLineV3(last.publish as { claims?: { claimed?: number; failed?: number } } | undefined, (last.leaves ?? []).length),
-      `Check your claim: ${SITE}missions`,
-    ];
-    return lines.join("\n");
-  }
+  if (isV3(last)) return epochTextV3(last);
   return [
     `Epoch ${last.epoch} published on X1.`,
     `• ${(last.burns ?? []).length} burns on ${chains.map((n) => short(String(n))).join(", ") || "-"}, ${(last.leaves ?? []).length} entries${budget !== null ? `, budget ${xnt(budget)} XNT` : ""}`,
