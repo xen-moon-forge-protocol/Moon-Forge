@@ -39,7 +39,7 @@ Details for every step: [DEPLOY.md](DEPLOY.md). Status as of 2026-10-22. The v2 
 
 ## Communication
 - [ ] Post in XEN communities of the five supported chains: "One more path for XEN on Base, Optimism, Polygon, BSC and Avalanche → XNT on X1"; official links only; warn about clones; no paid promotion, nobody posting as someone else
-- [x] Test period and the conditions for burning the upgrade authority published ([IMMUTABILITY.md](IMMUTABILITY.md#when-the-upgrade-authority-will-be-burned)); rewritten on 2026-10-22 (proof plan + 14 stable days, with or without external users; no later than 2027-01-15, moved to 2027-01-15 on 2026-12-22)
+- [x] Test period and the conditions for burning the upgrade authority published ([IMMUTABILITY.md](IMMUTABILITY.md#when-the-upgrade-authority-will-be-burned)); rewritten on 2026-10-22 (proof plan + 14 stable days, with or without external users; earliest 2027-01-07, no later than 2027-01-15, the dates published on 2026-12-22)
 - [ ] v3 switch notice: the date of the first v3 epoch (planned for November 2026) and the last v2 publish transaction, published at least one full epoch ahead
 - [ ] Final-upgrade announcement ≥ 7 days before the upgrade (`docs/UPGRADE-2026-11.md`: commit, hash procedure, changelog)
 - [ ] Before any release of copy: `node scripts/wording-check.mjs` passes (the `Wording` CI job: [docs/WORDING.md §6](docs/WORDING.md#6-the-ci-check)) and every new public claim has a row in [docs/CLAIMS.md](docs/CLAIMS.md)

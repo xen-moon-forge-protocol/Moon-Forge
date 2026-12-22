@@ -6,7 +6,9 @@
  *
  * A rules change is a NEW version appended below (rulesId + 1, announced at least two epochs before its first epoch,
  * D-20 / WORDING "a versioned rules change with 2 epochs of notice"), never an edit of a published version: old files
- * keep verifying against the version they were built under.
+ * keep verifying against the version they were built under. A version that only lists operator wallets or the proof
+ * plan's exception follows the operator policy's own rule instead (POLICY-CHANGES.md, published 2026-11-23): published
+ * there before the wallet's first burn.
  *
  * Operator wallets (D-18) and PROOF_BURN_RULE (s7 MANIFEST R1). The default of round 4 is option (c): a dated, named
  * exception. Before the first proof-plan burn, the operator appends a version whose operatorWallets lists:

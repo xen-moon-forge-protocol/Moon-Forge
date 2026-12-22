@@ -22,6 +22,25 @@ import {
   loaderSetAuthorityIx, idlSetAuthorityIx, cuLimit, printIxs, simulateIxs, printSimulation, sendIxs, elfExpectation, balance, xnt, refuse, run, anchor,
 } from './lib.mjs';
 import { applyPins } from './pins.mjs';
+import { ROOT } from './lib.mjs';
+
+/**
+ * The freeze conditions as the proof plan records them: the rows of its "Rows" table whose transaction or result
+ * column still says "pending" (a step that can only happen after the freeze is written "after the freeze", not "pending"), and the stable days of its
+ * "Stable days" table whose result is filled in and is not a FAIL.
+ */
+export function proofPlanState(file) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return { error: `cannot read the proof plan ${file}`, pendingRows: [], stableDays: 0 }; }
+  const section = (title) => (text.split(/^## /m).find((p) => p.startsWith(title)) ?? '');
+  const cells = (line) => line.split('|').slice(1, -1).map((c) => c.trim());
+  const rows = section('Rows').split('\n').filter((l) => /^\| *\d+ *\|/.test(l)).map(cells);
+  const pendingRows = rows.filter((r) => /pending/i.test(`${r[3]} ${r[4]}`)).map((r) => r[0]);
+  const days = section('Stable days').split('\n').filter((l) => /^\| *\d+ *\| *\d{4}-/.test(l)).map(cells);
+  const stableDays = days.filter((d) => d[2] && !/pending/i.test(d[2]) && d[3] && !/fail/i.test(d[3])).length;
+  if (!rows.length || !days.length) return { error: `${file} has no Rows or Stable days table`, pendingRows, stableDays };
+  return { error: null, pendingRows, stableDays };
+}
 
 const USAGE = `usage: node scripts/upgrade/s9.mjs --deploy-key <pubkey> --expect-deploy-slot <n> [options]   (dry run unless --send)
   --rpc <url>                default ${MAINNET_RPC}
@@ -34,11 +53,12 @@ const USAGE = `usage: node scripts/upgrade/s9.mjs --deploy-key <pubkey> --expect
   --not-before <ISO time>    earliest freeze (default 2027-01-07T00:00:00Z: the published earliest freeze date)
   --not-after <ISO time>     the "no later than" date (default 2027-01-15T23:59:59Z): later only warns
   --pins <file>              default oracle/src/health-pins.json (written only after a verified freeze)
+  --proof <file>             default docs/PROOF-2026-11.md (on mainnet every row done + 14 stable days, else refused)
   --send                     sign and send the freeze (else dry run)
   --mainnet                  required together with --send on X1 mainnet`;
 const args = parseArgs(process.argv.slice(2), {
   rpc: 'string', 'deploy-key': 'string', 'deploy-key-file': 'string', 'expect-deploy-slot': 'string', elf: 'string', 'elf-sha': 'string',
-  'elf-bytes': 'string', 'pin-file': 'string', idl: 'string', 'not-before': 'string', 'not-after': 'string', pins: 'string', send: 'bool', mainnet: 'bool',
+  'elf-bytes': 'string', 'pin-file': 'string', idl: 'string', 'not-before': 'string', 'not-after': 'string', pins: 'string', proof: 'string', send: 'bool', mainnet: 'bool',
 }, USAGE);
 
 async function main() {
@@ -60,7 +80,7 @@ async function main() {
   const slot = await conn.getSlot('confirmed');
   const chainNow = (await conn.getBlockTime(slot).catch(() => null)) ?? Math.floor(Date.now() / 1000);
   G.check(chainNow * 1000 >= notBefore, 'date', `chain time ${iso(chainNow)} >= ${new Date(notBefore).toISOString()}`, `chain time ${iso(chainNow)} is before ${new Date(notBefore).toISOString()} (S7 + 14 stable days)`);
-  if (chainNow * 1000 > notAfter) G.warn('no-later-than date', `${iso(chainNow)} is after ${new Date(notAfter).toISOString()}: the owner burns as is or publishes a dated plan (X-164)`);
+  if (chainNow * 1000 > notAfter) G.warn('no-later-than date', `${iso(chainNow)} is after ${new Date(notAfter).toISOString()}: burned as is, or once a later published date no later than 2027-01-29 (IMMUTABILITY.md)`);
 
   // program + ELF
   const prog = await readProgram(conn, { full: true });
@@ -109,7 +129,20 @@ async function main() {
     const bufs = await conn.getProgramAccounts(LOADER_ID, { commitment: 'confirmed', dataSlice: { offset: 0, length: 0 }, filters: [{ memcmp: { offset: 0, bytes: anchor.utils.bytes.bs58.encode(Buffer.from([1, 0, 0, 0, 1])) } }, { memcmp: { offset: 5, bytes: deployKey.toBase58() } }] });
     if (bufs.length) G.warn('buffers of the DEPLOY_KEY', `${bufs.length} left (${bufs.map((b) => b.pubkey.toBase58()).join(', ')}): \`solana program close <BUF>\` returns their rent`); else G.ok('buffers of the DEPLOY_KEY', 'none left');
   } catch (e) { G.info('buffers of the DEPLOY_KEY', `not listed by this RPC (${String(e.message || e).slice(0, 80)})`); }
-  G.info('manual', 'the S8 proof plan done and 14 stable days of health green; the owner signs the S9 sheet; SECURITY.md / IMMUTABILITY.md get the hashes after');
+  // the published freeze conditions (IMMUTABILITY.md): every proof-plan row done and 14 stable days recorded, read from
+  // the plan itself; on mainnet a missing one refuses the freeze, on a rehearsal cluster it is only reported
+  const plan = proofPlanState(args.proof || path.join(ROOT, 'docs', 'PROOF-2026-11.md'));
+  // on the no-later-than day the published rule burns as is (the missing fronts delisted, the gap stated in the record)
+  const lastDay = chainNow * 1000 >= Date.parse(new Date(notAfter).toISOString().slice(0, 10));
+  const planGate = (cond, name, okD, failD) => {
+    if (cond) return G.ok(name, okD);
+    if (!c.mainnet) return G.info(name, `${failD} (rehearsal: not enforced)`);
+    if (lastDay) return G.warn(name, `${failD}: the no-later-than day, burned as is; delist those fronts and state the gap in the freeze record`);
+    return G.fail(name, failD);
+  };
+  planGate(!plan.error && plan.pendingRows.length === 0, 'proof plan', 'every row done (steps written "after the freeze" excepted)', plan.error ?? `rows still pending: ${plan.pendingRows.join(', ')}`);
+  planGate(!plan.error && plan.stableDays >= 14, 'stable days', `${plan.stableDays} health days recorded with no FAIL`, plan.error ?? `${plan.stableDays} of 14 stable days recorded in the plan`);
+  G.info('manual', 'the owner signs the S9 sheet; SECURITY.md / IMMUTABILITY.md get the hashes after');
 
   // the freeze transaction
   console.log('\nthe freeze transaction (fee payer: the DEPLOY_KEY)');

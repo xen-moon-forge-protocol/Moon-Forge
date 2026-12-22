@@ -17,6 +17,7 @@ import {
 import { countersMissingV3, FIRST_RULES_ID_V3, RULES_V3_VERSIONS, rulesForEpochV3, rulesInForceErrorV3, rulesRegistryErrorV3, RulesVersionV3 } from "../src/rules-v3";
 import { vectorWorlds, wallet } from "./fixtures/make-rules-vectors";
 import { LEGACY_SNAPSHOT_SHA256, legacyRulesPatch } from "../src/legacy";
+import { UPGRADED_ELF } from "../src/x1-v3";
 
 let passed = 0;
 let failed = 0;
@@ -316,6 +317,19 @@ test("rules-v3.ts: the registry is append-only, versioned, and says which block 
   assert.match(String(rulesInForceErrorV3({ ...f, epoch: 20 }, null, regU)), /records rules 2, not the rules version in force for it \(3\)/);
   assert.match(String(rulesInForceErrorV3(world("d18-operator-exception").epochs[0].file, null, BASE)), /not the rules version in force/, "a block that is not a published version");
   assert.match(String(rulesInForceErrorV3({ epoch: 3 }, null)), /has no rules block/);
+});
+
+test("published v3 epochs: every epoch file on the site carries the rules version in force for it, with the pinned program hash", () => {
+  const dir = path.join(__dirname, "..", "..", "frontend", "public", "epochs");
+  const files = fs.readdirSync(dir).filter((n) => /^epoch-\d+\.json$/.test(n));
+  let v3 = 0;
+  for (const n of files) {
+    const e = JSON.parse(fs.readFileSync(path.join(dir, n), "utf8"));
+    if (e.rulesBlock === undefined) continue; // a v2 file (epoch 1) records no rules block
+    v3++;
+    assert.strictEqual(rulesInForceErrorV3(e, UPGRADED_ELF?.sha256 ?? null), null, n);
+  }
+  assert.ok(v3 >= 1, "at least the first v3 epoch (epoch 2) is published");
 });
 
 console.log(`rules v3 tests: ${passed} passed, ${failed} failed`);
