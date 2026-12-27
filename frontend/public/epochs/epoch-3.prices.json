@@ -1,0 +1,98 @@
+{
+  "kind": "price-sidecar",
+  "version": 1,
+  "programId": "57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9",
+  "epoch": 3,
+  "candles": {},
+  "depth": {
+    "10": {
+      "micro": "765450750",
+      "route": {
+        "pool": "0xfdf64c32f4a03923547e6061911483b793e8d7e2",
+        "xenReserveWei": "2835612203807342681173669276869",
+        "quoteReserveMicro": "614452814",
+        "feeBps": 100,
+        "bridgeFeeMicro": "1000000",
+        "bridgeMinMicro": "10000000"
+      }
+    },
+    "137": {
+      "micro": "3970734799",
+      "route": {
+        "pool": "0x97ffb2574257280e0fb2fa522345f0e81faae711",
+        "xenReserveWei": "186130431942255782050660859415024",
+        "quoteReserveMicro": "1022615840",
+        "feeBps": 100,
+        "bridgeFeeMicro": "1000000",
+        "bridgeMinMicro": "10000000"
+      }
+    },
+    "8453": {
+      "micro": "375061264",
+      "route": {
+        "pool": "0xe28f5637d009732259fcbb5cea23488a411a5ead",
+        "xenReserveWei": "37487438958746260402845708346953",
+        "quoteReserveMicro": "257910108",
+        "feeBps": 100,
+        "bridgeFeeMicro": "1000000",
+        "bridgeMinMicro": "10000000"
+      }
+    },
+    "43114": {
+      "micro": "206808885",
+      "route": {
+        "pool": "0x90fbfd28f16fa163b914be6b9b3eeeb1c3e02fe5",
+        "xenReserveWei": "4917263703332518132297960537029",
+        "quoteReserveMicro": "138030733",
+        "feeBps": 100,
+        "bridgeFeeMicro": "1000000",
+        "bridgeMinMicro": "10000000"
+      }
+    }
+  },
+  "xdex": {
+    "pool": "CAJeVEoSm1QQZccnCqYu9cnNF7TTD2fcUA3E5HQoxRvR",
+    "slot": 103415900,
+    "wxntReserveLamports": "33217286698407",
+    "usdcReserveMicro": "3898826288",
+    "feeBps": 28
+  },
+  "quotes": {
+    "10": {
+      "token": "0x4200000000000000000000000000000000000006",
+      "statedE18": "1610660000000000081855",
+      "chainlinkE18": "1607360000000000000000",
+      "feed": "0x13e3Ee699D1909E989722E753853AE30b17e08c5",
+      "diffBps": 20,
+      "statedFrom": "token",
+      "poolE18": "1592029999999999972715"
+    },
+    "137": {
+      "token": "0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270",
+      "statedE18": "57079597930000003",
+      "chainlinkE18": "56926180000000000",
+      "feed": "0xAB594600376Ec9fD91F8e885dADF0CE036862dE0",
+      "diffBps": 26,
+      "statedFrom": "token",
+      "poolE18": "56697884866041097"
+    },
+    "8453": {
+      "token": "0x4200000000000000000000000000000000000006",
+      "statedE18": "1608039999999999963620",
+      "chainlinkE18": "1606731402510000000000",
+      "feed": "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+      "diffBps": 8,
+      "statedFrom": "token",
+      "poolE18": "1526589999999999918145"
+    },
+    "43114": {
+      "token": "0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7",
+      "statedE18": "5809999999999999609",
+      "chainlinkE18": "5802860000000000000",
+      "feed": "0x0A77230d17318075983913bC2145DB16C7366156",
+      "diffBps": 12,
+      "statedFrom": "token",
+      "poolE18": "5790000000000000036"
+    }
+  }
+}

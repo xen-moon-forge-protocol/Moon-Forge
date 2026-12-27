@@ -18,6 +18,15 @@
       "totalScore": "399658924",
       "tx": "4W8KmM5hheGRDnqLcLqWkg1UNJYa3WzLrLDzS7Kjj7AUcdMHTpkLVTdiqvgTTiy36DyESpw84iu7XDLxcLqWZhwU",
       "createdAt": "2026-12-21T13:19:59.668Z"
+    },
+    {
+      "epoch": 3,
+      "root": "0000000000000000000000000000000000000000000000000000000000000000",
+      "dataHash": "1264f27c6b3f24152e87abd6c693c89434a51ca19d3609c377af01c59397cdd9",
+      "leaves": 0,
+      "totalScore": "0",
+      "tx": "3v9r6h2ndBetePfDsEg2GfNC5jcHoX7FxHHTFu1dJn9nY6P4ruYcepLyhuxMdpG9RPVipdjJHqvkPRSSSuXzsRqm",
+      "createdAt": "2026-12-27T18:13:33.450Z"
     }
   ]
 }
