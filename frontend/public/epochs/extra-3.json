@@ -82,5 +82,9 @@
     "usedPilots": []
   },
   "dataHash": "fe10e1095b9839f44c58ac0a078c5d464a3e430d2b62c309790b515fe445532d",
-  "proofs": {}
+  "proofs": {},
+  "publish": {
+    "tx": "kV4pX4RecP9jniuJx84fGvscrPjTYYggLGxiueEvN2p7LJzCiQecwfW8gv6LGVW4J98L5xapFwxoKr11HTG5LaQ",
+    "slot": 103415975
+  }
 }
