@@ -448,7 +448,7 @@ if has v3; then
     const row = (n) => t.find((l) => l.slice(5).startsWith(n + " ") || l.slice(5).trim() === n);
     const must = ["rpc Base", "X1 RPCs", "XNT price sources", "program version", "reward pool", "bankroll vault", "reserved accounting", "game escrows",
       "epoch reconciliation", "keeper bond cover", "extra vault", "extra accounting", "extra bound", "keeper backlog", "keeper service level", "oracle key", "oracle wallet", "pages epochs", "week-so-far feed", "auto-claims"];
-    const localOnly = ["program authority", "pin: upgrade authority", "pin: Config.architect", "pin: IDL authority", "oracle seat", "keeper seat"];
+    const localOnly = ["program authority", "pin: upgrade authority", "pin: Config.architect", "pin: IDL authority", "pin: seat cold key", "pin: seat refund", "pin: keeper seat key", "oracle seat", "keeper seat"];
     let bad = 0;
     for (const n of must) { const l = row(n); if (!l || !l.startsWith("OK")) { bad++; console.log("  FAIL health row " + n + ": " + (l || "missing")); } else console.log("  ok   health row " + n + ": " + l.slice(30, 150)); }
     for (const l of t.filter((l) => l.startsWith("FAIL"))) { const n = l.slice(5, 29).trim(); if (!localOnly.includes(n)) { bad++; console.log("  FAIL unexpected red health row: " + l.slice(0, 160)); } else console.log("  note red only on a local validator with test keys: " + l.slice(0, 140)); }
