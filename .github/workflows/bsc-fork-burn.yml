@@ -1,0 +1,68 @@
+name: BSC fork burn
+
+# docs/PROOF-2026-11.md row 4 on a fork: tests/bsc-fork-burn.sh sends a Launchpad burn through the LIVE BSC portal on a
+# local Hardhat node that serves a read-only copy of BSC's current state, with the agent kit's calldata, and asserts
+# every effect (MissionStarted with the next mission id, the portal's counters, XEN's totalSupply and userBurns, the
+# refusals, the oracle's eth_getLogs read). Why a fork: no keyless public endpoint serves the runners the portal's older
+# logs, so the hourly feed skips BSC, and the site and the agent kit send no burn on a chain the feed skips.
+#
+# It only READS BSC through keyless public RPCs and never sends a transaction there. No secrets. Manual only: Actions ->
+# BSC fork burn -> Run workflow. Artifact: the burn log, the local node's logs and summary.json. Actions pinned to commit
+# SHAs (version in the comment), runner image pinned, Node 22, like ci.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rpc:
+        description: 'public BSC RPC URLs to fork from, comma-separated (never a keyed one: inputs are logged); empty = the script list'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bsc-fork-burn
+  cancel-in-progress: false
+
+jobs:
+  fork:
+    name: Burn on a fork of BSC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Root dependencies (lockfile)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Agent kit dependencies (lockfile)
+        working-directory: agents/kit
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Burn on the fork
+        env:
+          RPC: ${{ inputs.rpc }}
+          BSC_FORK_DIR: ${{ runner.temp }}/bsc-fork
+        run: |
+          set -uo pipefail
+          case "$RPC" in *[!A-Za-z0-9:/.,_-]*) echo "::error::rpc: only plain URLs separated by commas"; exit 1 ;; esac
+          [ -n "$RPC" ] && export BSC_FORK_RPCS="$RPC"
+          bash tests/bsc-fork-burn.sh
+          rc=$?
+          if [ -f "$BSC_FORK_DIR/summary.txt" ]; then { echo '```'; cat "$BSC_FORK_DIR/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$rc"
+
+      - name: Logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bsc-fork-burn
+          path: ${{ runner.temp }}/bsc-fork
+          if-no-files-found: warn
