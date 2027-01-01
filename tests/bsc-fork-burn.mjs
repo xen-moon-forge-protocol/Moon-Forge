@@ -78,6 +78,9 @@ must(Number(net.chainId) === CHAIN_ID, 'the local node reports BSC\'s chain id',
 const forkBlock = await provider.getBlockNumber();
 const forkTime = (await provider.getBlock(forkBlock)).timestamp;
 console.log(`  fork at BSC block ${forkBlock} (${new Date(forkTime * 1000).toISOString()})`);
+// one empty local block on top: every read and simulation below runs on the local node's own block (BSC's state at the
+// fork block), under the local node's rules, not as a historical call at BSC's block
+await provider.send('hardhat_mine', ['0x1']);
 
 const kit = portalFor(CHAIN_ID);
 must(!!deployed && !!kit, 'BSC is listed in deployments/portals.json and in the kit');
