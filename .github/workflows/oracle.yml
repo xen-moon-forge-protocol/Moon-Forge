@@ -147,7 +147,11 @@ jobs:
           done
           echo "::error::could not push the epoch files (they are in the run artifact epochs-${{ github.run_id }}; the heartbeat job commits them from there)"
           exit 1
+      # The epoch is already published and committed here: a post that X refuses must not fail the job (it did on
+      # 2026-12-21 and 2026-12-27, and the health check showed FAIL for a published epoch). The step stays red in the
+      # run, the job goes on, and the health check reports the failed announcement as a warning.
       - name: Announce the epoch on the project's channels
+        continue-on-error: true
         if: ${{ success() && steps.commit.outputs.published == 'true' && steps.epoch.outputs.held != 'true' && vars.ANNOUNCE_ENABLED == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry) }}
         working-directory: oracle
         env:

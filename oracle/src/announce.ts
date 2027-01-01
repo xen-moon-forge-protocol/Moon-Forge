@@ -101,15 +101,24 @@ async function weeklyText(): Promise<string> {
 /**
  * Round 4: the receipt of a heartbeat base epoch (a window that valued no burn, published with no entry and budget 0 on
  * the upgraded program so the oracle seat survives a quiet week). Facts only: nothing was paid, nothing changed hands.
+ * The heartbeat of 2026-12-27 (epoch 3) named one skipped chain, came to 298 characters and was refused: like the paying
+ * post below, the text tries shorter forms in turn and returns the first that fits X's limit.
  */
 export function heartbeatText(last: { epoch: number; chains?: { skipped?: boolean; name?: string }[] }): string {
   const skipped = (last.chains ?? []).filter((c) => c.skipped).map((c) => short(String(c.name)));
-  return [
-    `Epoch ${last.epoch} published on X1 (rewards v3): a heartbeat.`,
-    `• No burn to value in this window: 0 entries, budget 0 XNT, nothing paid${skipped.length ? `; ${skipped.join(", ")} read next week` : ""}`,
-    `• A weekly publication keeps the oracle seat alive; root and data hash on-chain, anyone can recompute the public file`,
-    `Burn status: ${SITE}missions`,
-  ].join("\n");
+  const head = `Epoch ${last.epoch} published on X1 (rewards v3): a heartbeat.`;
+  const facts = "• No burn to value in this window: 0 entries, budget 0 XNT, nothing paid";
+  const next = skipped.length ? `; ${skipped.join(", ")} read next week` : "";
+  const nextShort = skipped.length ? `; ${skipped.length} chain${skipped.length === 1 ? "" : "s"} read next week` : "";
+  const why = "• A weekly publication keeps the oracle seat alive; root and data hash on-chain, anyone can recompute the public file";
+  const whyShort = "• A weekly publication keeps the oracle seat alive; root and data hash on-chain";
+  const tail = `Burn status: ${SITE}missions`;
+  const forms = [
+    [head, facts + next, why, tail],
+    [head, facts + next, whyShort, tail],
+    [head, facts + nextShort, whyShort, tail],
+  ].map((l) => l.join("\n"));
+  return forms.find((t) => xLength(t) <= 280) ?? forms[forms.length - 1];
 }
 
 /**

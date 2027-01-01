@@ -89,16 +89,51 @@ async function prepare() {
     }).signers([alice]).rpc();
     artifacts.push({ serial, asset: P.asset(0, serial).toBase58() });
   }
-  // a keeper with a bond, a bankroll, two game wallets
+  // two game wallets
+  for (const k of [alice, bob]) {
+    await methods.openPlayer().accountsPartial({ playerState: P.player(k.publicKey), owner: k.publicKey, systemProgram: SYS }).signers([k]).rpc();
+    await methods.deposit(BN(10 * XNT)).accountsPartial({ playerState: P.player(k.publicKey), payer: k.publicKey, systemProgram: SYS }).signers([k]).rpc();
+  }
+  // row 18: before any keeper seat exists, a two-entrant Jackpot round cannot be drawn: draw_jackpot refunds every entry
+  // (reason 3, no penalty) and a house bet is refused (the seat account does not exist yet)
+  const r0 = (await acc.config.fetch(P.config)).jackpotRound.toNumber();
+  const enter0 = (k: Keypair, idx: number, amt: bigint) => methods.enterJackpot(BN(r0), idx, BN(amt)).accountsPartial({
+    config: P.config, round: P.jackpot(r0), entry: P.jpEntry(r0, idx), playerState: P.player(k.publicKey), signer: k.publicKey, systemProgram: SYS,
+  }).signers([k]).rpc();
+  await enter0(alice, 0, X);
+  await enter0(bob, 1, 2n * X);
+  expect(await connection.getAccountInfo(P.keeper), "no keeper seat yet").to.equal(null);
+  let drawSig = "";
+  for (let i = 0; ; i++) {
+    try { drawSig = await methods.drawJackpot().accountsPartial({ config: P.config, round: P.jackpot(r0), firstPlayerState: P.player(alice.publicKey), keeperSeat: P.keeper }).rpc(); break; } catch (e: any) {
+      if (i > 40 || !String(e).includes("RoundRunning") && !JSON.stringify(e?.logs ?? "").includes("RoundRunning")) throw e;
+      await new Promise((res) => setTimeout(res, 500));
+    }
+  }
+  const br0 = events(program, await logsOf(drawSig)).find((e) => e.name === "betRefunded" || e.name === "BetRefunded");
+  expect([br0?.data.reason, big(br0?.data.penalty), big(br0?.data.stake)], "reason 3: no keeper seat, no penalty").to.deep.equal([3, 0n, 3n * X]);
+  expect((await acc.jackpotRound.fetch(P.jackpot(r0))).state, "REFUND").to.equal(3);
+  expect((await acc.config.fetch(P.config)).jackpotRound.toNumber(), "the next round opens").to.equal(r0 + 1);
+  for (const [k, idx, amt] of [[alice, 0, X], [bob, 1, 2n * X]] as [Keypair, number, bigint][]) {
+    const before = big((await acc.playerState.fetch(P.player(k.publicKey))).balance);
+    await methods.closeJackpotEntry().accountsPartial({ round: P.jackpot(r0), playerState: P.player(k.publicKey), entry: P.jpEntry(r0, idx), rentPayer: (await acc.jackpotEntry.fetch(P.jpEntry(r0, idx))).rentPayer }).rpc();
+    expect(big((await acc.playerState.fetch(P.player(k.publicKey))).balance) - before, `entry ${idx} refunded`).to.equal(amt);
+  }
+  console.log("  ok   draw_jackpot with no keeper seat: the round refunds every entry (reason 3, no penalty)");
+  {
+    const ps0 = P.player(alice.publicKey), n0 = (await acc.playerState.fetch(ps0)).nonce.toNumber(), c0 = await acc.config.fetch(P.config);
+    await expectErr(methods.placeBetV2(0, BN(0), 1, BN(X / 10n), Array.from(keccak(Buffer.from("r9-no-seat")))).accountsPartial({
+      config: P.config, playerState: ps0, bet: P.bet(ps0, n0), bankrollVault: P.bankroll, rewardVault: P.reward, architect: c0.architect,
+      signer: alice.publicKey, systemProgram: SYS, keeperSeat: P.keeper,
+    }).signers([alice]).rpc(), "AccountNotInitialized");
+  }
+  console.log("  ok   place_bet_v2 with no keeper seat is refused (AccountNotInitialized)");
+  // a keeper with a bond, a bankroll
   const chain = new KeeperChain(keccak(Buffer.from("r9-fallbacks"), payer.publicKey.toBuffer()), 16);
   await methods.armKeeper(Array.from(chain.tip), BN(16), BN(50 * XNT)).accountsPartial({
     config: P.config, keeperSeat: P.keeper, keeper: keeper.publicKey, bankrollVault: P.bankroll, rewardVault: P.reward, systemProgram: SYS,
   }).signers([keeper]).rpc();
   await methods.houseDeposit(BN(500 * XNT), BN(0)).accountsPartial({ config: P.config, share: P.house(lp.publicKey), bankrollVault: P.bankroll, owner: lp.publicKey, systemProgram: SYS }).signers([lp]).rpc();
-  for (const k of [alice, bob]) {
-    await methods.openPlayer().accountsPartial({ playerState: P.player(k.publicKey), owner: k.publicKey, systemProgram: SYS }).signers([k]).rpc();
-    await methods.deposit(BN(10 * XNT)).accountsPartial({ playerState: P.player(k.publicKey), payer: k.publicKey, systemProgram: SYS }).signers([k]).rpc();
-  }
   // a Jackpot round with two players, then the house bet nobody anchors, then the draw (both anchors close together)
   const r = (await acc.config.fetch(P.config)).jackpotRound.toNumber();
   const enter = (k: Keypair, idx: number, amt: bigint) => methods.enterJackpot(BN(r), idx, BN(amt)).accountsPartial({

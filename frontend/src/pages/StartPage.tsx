@@ -138,7 +138,7 @@ export default function StartPage() {
                 <h2 id="quick-answers" className="font-space text-xl mb-2">Quick answers</h2>
                 {startQa.map((f) => <Faq key={f.q} q={f.q}>{f.a}</Faq>)}
                 <p className="text-xs text-lunar-500 mt-3">
-                    Answers that name the final upgrade or the v3 rules describe published, dated plans. The long form, with worked examples:{' '}
+                    Answers that name the freeze describe a published, dated plan. The long form, with worked examples:{' '}
                     <a className="text-forge-orange hover:underline" href={officialLinks.howItWorks} target="_blank" rel="noopener noreferrer">How Moon Forge works</a>.
                 </p>
             </section>
@@ -154,14 +154,14 @@ export default function StartPage() {
                                 <div className="font-mono text-2xl text-white">{formatXnt(pool.poolXnt)} XNT</div>
                             </div>
                             <div className="bg-space-700/40 rounded-xl p-4">
-                                <div className="text-lunar-400 text-xs mb-1">Most one week can pay, today's rules (10%)</div>
+                                <div className="text-lunar-400 text-xs mb-1">Most one week can pay, program bound (10%)</div>
                                 <div className="font-mono text-2xl text-white">{formatXnt(pool.todayMaxXnt)} XNT</div>
-                                <div className="text-lunar-500 text-xs">The rules that apply today, to all burners together</div>
+                                <div className="text-lunar-500 text-xs">The on-chain limit for one epoch, to all burners together</div>
                             </div>
                             <div className="bg-space-700/40 rounded-xl p-4">
                                 <div className="text-lunar-400 text-xs mb-1">The same under the v3 rules (8%)</div>
                                 <div className="font-mono text-2xl text-white">{formatXnt(pool.v3MaxXnt)} XNT</div>
-                                <div className="text-lunar-500 text-xs">Planned from the first v3 epoch (2026-12-20)</div>
+                                <div className="text-lunar-500 text-xs">Applies since the first v3 epoch (epoch 2, published 2026-12-21)</div>
                             </div>
                         </div>
                         <p className="text-xs text-lunar-500">

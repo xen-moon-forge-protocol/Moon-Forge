@@ -6,7 +6,7 @@
 import assert from "assert";
 import bs58 from "bs58";
 import {
-  authorityVerdict, automationVerdict, backlogVerdict, bankrollDayVerdict, divergence, EpochAccount, epochOverdue, epochVerdict, expectedReserved,
+  authorityVerdict, automationVerdict, backlogVerdict, bankrollDayVerdict, divergence, EpochAccount, epochJobVerdict, epochOverdue, epochVerdict, expectedReserved, freshCandleClose,
   EXPIRED_BET_RED_H, keeperFreshnessVerdict, keeperWalletVerdict, LAMPORTS, lpExitExplained, oracleRoleVerdict, oracleWalletVerdict, pagesVerdict,
   parseProgramData, patVerdict, priceVerdict, reservedVerdict, rpcVerdict, runway, slotAgeH, slotStart, solvencyVerdict, statsDelta, vaultDropVerdict,
   chainHeadOf, detectionVerdict, dispatchVerdict, EpochFileRef, EpochOnChain, escrowVerdict, ExtraEpochView, extraPotVerdicts, ExtraStateView,
@@ -14,6 +14,7 @@ import {
   naUntilUpgrade, oracleSeatVerdict, parseIdlAuthority, parseRulesMarker, pinVerdict, reconcileVerdict, SITE_GRACE_S, siteRulesVerdict,
   streakVerdict, utcDay, VerificationFile, verificationVerdict, x1RpcVerdict, keeperRevealVerdict, REVEAL_STALL_RED_SLOTS, REVEAL_STALL_WARN_SLOTS,
   epochCostsOf, gatewayHistoryNext, gatewayVerdict, GATEWAY_LOSS_HOURS, GATEWAY_LOSS_RUNS, lostPaths,
+  FEATURE_PROGRAM, simd0500Verdict,
 } from "../src/health-rules";
 import { keccak } from "../src/merkle";
 
@@ -106,6 +107,18 @@ t("keeper wallet thresholds", () => {
   assert.equal(keeperWalletVerdict(0.1 * X).state, "warn");
   assert.equal(keeperWalletVerdict(0.5 * X).state, "ok");
 });
+t("SIMD-0500 gate", () => {
+  const dk = "DGeGqSjsdWK385DmFYmy2ZKpoebEur3ZQrSiVPn6Ah7X";
+  const active = Buffer.alloc(9); active[0] = 1; active.writeBigUInt64LE(123n, 1);
+  assert.equal(simd0500Verdict(null, dk).state, "ok");
+  assert.equal(simd0500Verdict({ owner: FEATURE_PROGRAM, data: Uint8Array.from([0]) }, dk).state, "warn");
+  const on = simd0500Verdict({ owner: FEATURE_PROGRAM, data: active }, dk);
+  assert.equal(on.state, "fail");
+  assert.match(on.detail, /slot 123/);
+  assert.equal(simd0500Verdict({ owner: dk, data: active }, dk).state, "warn");
+  // after the freeze the gate no longer matters
+  assert.equal(simd0500Verdict({ owner: FEATURE_PROGRAM, data: active }, null).state, "ok");
+});
 
 // ── vaults ───────────────────────────────────────────────────────────────────
 t("solvency: lamports − rent must cover the reserve; below rent is red", () => {
@@ -139,6 +152,37 @@ t("bankroll day reference: 10% = breaker (warn), 20% = red, other day = ok", () 
 });
 
 // ── prices ───────────────────────────────────────────────────────────────────
+t("oracle epoch job: a failed announcement after a published epoch is amber, any other failure red", () => {
+  const steps = (failed: string[]) => ["Build / publish epoch", "Commit epoch files", "Announce the epoch on the project's channels", "Publish the extra epoch (upgraded program only)"]
+    .map((name) => ({ name, conclusion: failed.includes(name) ? "failure" : "success" }));
+  assert.deepEqual(epochJobVerdict({ conclusion: "success", steps: steps([]) }), { state: "ok", note: "" });
+  // the run of 2026-12-27: the job failed, its only failed step was the announcement
+  const a = epochJobVerdict({ conclusion: "failure", steps: steps(["Announce the epoch on the project's channels"]) });
+  assert.equal(a.state, "warn");
+  assert.match(a.note, /published and committed; only the announcement step failed/);
+  // the same with the step marked continue-on-error: the job succeeds, the failed step still shows
+  assert.equal(epochJobVerdict({ conclusion: "success", steps: steps(["Announce the epoch on the project's channels"]) }).state, "warn");
+  const b = epochJobVerdict({ conclusion: "failure", steps: steps(["Build / publish epoch"]) });
+  assert.equal(b.state, "fail");
+  assert.match(b.note, /failed step: Build \/ publish epoch/);
+  assert.equal(epochJobVerdict({ conclusion: "failure", steps: steps(["Commit epoch files", "Announce the epoch on the project's channels"]) }).state, "fail", "a second failed step is red");
+  assert.equal(epochJobVerdict({ conclusion: "failure" }).state, "fail", "a failed job with no step listed is red");
+  assert.equal(epochJobVerdict({ conclusion: "timed_out", steps: steps([]) }).state, "fail");
+});
+
+t("XNT candle: only a recent hour candle is a price source", () => {
+  const now = 1_800_000_000, hour = now - (now % 3_600);
+  assert.equal(freshCandleClose([hour, 1, 1, 1, 0.1042, 5], now), 0.1042, "the running hour");
+  assert.equal(freshCandleClose([hour - 3 * 3_600, 1, 1, 1, 0.11, 5], now), 0.11, "closed under 3 h ago");
+  // 2026-12-31: the newest candle was of 2026-12-23 23:00 UTC at $0.1195 while the live sources read $0.1033..$0.1042
+  assert.equal(freshCandleClose([now - 8 * 86_400, 1, 1, 1, 0.1195, 118], now), null, "a candle from 8 days ago");
+  assert.equal(freshCandleClose(undefined, now), null);
+  assert.equal(freshCandleClose([hour, 1, 1, 1, 0, 5], now), null);
+  const v = priceVerdict({ "XDEX on-chain TWAP": 0.1042, x1report: 0.1033, "XDEX API": 0.1033, "GeckoTerminal candle (none for the last 3 h)": null }, 5);
+  assert.equal(v.state, "ok");
+  assert.match(v.detail, /unavailable: GeckoTerminal candle \(none for the last 3 h\)/);
+});
+
 t("divergence is the largest deviation from the median", () => {
   assert.ok(Math.abs(divergence([1, 1, 1.1]) - 0.1) < 1e-9, `${divergence([1, 1, 1.1])} should be 0.1`); // float: (1.1 - 1) / 1 is not exactly 0.1
   assert.equal(divergence([0.19]), 0);
@@ -331,6 +375,13 @@ t("epoch reconciliation: claimed + unclaimed + expired = budget, files match the
   assert.equal(reconcileVerdict([e({ claimed: 400_000_000n })], [f()], 400_000_000n).state, "fail", "claimed above budget");
   assert.equal(reconcileVerdict([e({ claims: 2 })], [f()], 388_359_377n).state, "fail", "more claims than leaves");
   assert.equal(reconcileVerdict([e()], [], 388_359_377n).state, "fail", "file missing from git");
+  // 2026-12-27: a check that started before the oracle's commit read the tree from before it, 16 minutes after the publication
+  const justNow = reconcileVerdict([e({ publishedAt: 1_000_000 })], [], 388_359_377n, 1_000_000 + 16 * 60);
+  assert.equal(justNow.state, "warn", "published 16 min ago, file not committed yet");
+  assert.match(justNow.detail, /epoch 1 was published 16 min ago and its file is not committed yet/);
+  assert.equal(reconcileVerdict([e({ publishedAt: 1_000_000 })], [], 388_359_377n, 1_000_000 + 2 * 3_600).state, "fail", "still missing after the grace");
+  assert.equal(reconcileVerdict([e({ publishedAt: 1_000_000, claims: 2 })], [], 388_359_377n, 1_000_000 + 60).state, "fail", "another problem stays red");
+  assert.equal(reconcileVerdict([e({ publishedAt: 1_000_000 })], [f()], 388_359_377n, 1_000_000 + 60).state, "ok", "file present: nothing pending");
   assert.equal(reconcileVerdict([e()], [f({ dataHash: "zz" })], 388_359_377n).state, "fail", "file differs");
   assert.equal(reconcileVerdict([e()], [f({ budget: "1" })], 388_359_377n).state, "fail", "recorded budget differs");
   assert.equal(reconcileVerdict([e()], [f({ budget: null })], 388_359_377n).state, "ok", "a file without a recorded budget is compared on the rest");

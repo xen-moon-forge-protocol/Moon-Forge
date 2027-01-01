@@ -40,6 +40,35 @@ export function epochOverdue(lastPublishTs: number, now: number, graceH = 48): b
 /** The newest oracle run whose epoch job ran (from the Actions API): when it finished and whether it succeeded. */
 export interface OracleRun { ok: boolean; at: number }
 
+/** One job of a workflow run as the Actions API lists it. */
+export interface JobView { conclusion: string | null; steps?: { name: string; conclusion: string | null }[] }
+
+/**
+ * The epoch job of the oracle workflow (pure). The epoch is published and its files are committed before the
+ * announcement step, and the extra steps after it never fail the job: a job whose only failed step is the announcement
+ * published its epoch (the reconciliation, publications and verification rows check that it did) and is amber, not
+ * red. Any other failed step, or a failed job with no failed step listed, is red.
+ */
+export function epochJobVerdict(job: JobView): { state: State; note: string } {
+  const failed = (job.steps ?? []).filter((s) => s.conclusion === "failure").map((s) => s.name);
+  const announceOnly = failed.length > 0 && failed.every((n) => /^Announce the epoch/.test(n));
+  if (announceOnly) return { state: "warn", note: "the epoch was published and committed; only the announcement step failed" };
+  if (job.conclusion === "success") return { state: "ok", note: "" };
+  return { state: "fail", note: failed.length ? `failed step: ${failed.join(", ")}` : "" };
+}
+
+/**
+ * The close of a GeckoTerminal hour candle row `[start, open, high, low, close, volume]`, or null when the row is
+ * missing, unreadable or older than `maxAgeS`: the API returns the newest candle it has, and a pool with no indexed
+ * trade for days would otherwise be compared with the live sources at a price from days ago.
+ */
+export function freshCandleClose(row: unknown, now: number, maxAgeS = 3 * 3_600): number | null {
+  if (!Array.isArray(row)) return null;
+  const start = Number(row[0]), close = Number(row[4]);
+  if (!(start > 0) || !(close > 0)) return null;
+  return now - (start + 3_600) <= maxAgeS ? close : null;
+}
+
 /**
  * Verdict for the weekly epoch. `unpaid` = burns the portals registered after the last paid mission
  * (null = could not be determined). A late epoch with burns waiting is red, unless the oracle ran
@@ -508,6 +537,25 @@ export function parseProgramData(data: Uint8Array): ProgramAuth {
   return { authority: bs58.encode(d.subarray(13, 45)), lastDeploySlot };
 }
 
+/**
+ * SIMD-0500 (`disable_sbpf_v0_v1_v2_deployment`, X1 feature account below): once active, the runtime refuses both an
+ * upgrade to an SBPF v0-v2 binary and setting the upgrade authority of such a program to none. The deployed binary is
+ * SBPF v0, so until the freeze the gate decides whether it can be done as published (IMMUTABILITY.md). Feature account:
+ * owner Feature111…, data Option<u64> activated_at (0 = scheduled, 1 + slot = active); no account = not scheduled.
+ */
+export const SIMD_0500_FEATURE = "H5tHG6Gm5C43MTxoqic4n4DCZsrn6XVCgPJmxgiPgmAF";
+export const FEATURE_PROGRAM = "Feature111111111111111111111111111111111111";
+export function simd0500Verdict(account: { owner: string; data: Uint8Array } | null, authority: string | null): Row {
+  const check = "SIMD-0500 gate";
+  if (authority === null) return { check, state: "ok", detail: "n/a: the upgrade authority is none (frozen)" };
+  if (!account) return { check, state: "ok", detail: "not scheduled on X1 (no feature account)" };
+  const d = Buffer.from(account.data);
+  if (account.owner !== FEATURE_PROGRAM || d.length < 1) return { check, state: "warn", detail: `feature account has an unexpected owner or layout (${account.owner})` };
+  if (d[0] === 0) return { check, state: "warn", detail: "scheduled on X1, not active yet: freeze before it activates (IMMUTABILITY.md)" };
+  const slot = d.length >= 9 ? Number(d.readBigUInt64LE(1)) : null;
+  return { check, state: "fail", detail: `active on X1${slot !== null ? ` since slot ${slot}` : ""}: setting the authority to none is refused for this SBPF v0 binary; the published freeze cannot run as written` };
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // Stable-count rows (IMMUTABILITY.md "When the upgrade authority will be burned", item 3)
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -589,17 +637,21 @@ export function escrowVerdict(check: string, items: Escrow[]): Row {
 
 // ── Reconciliation of every published epoch ──────────────────────────────────────────────────────────────────────────
 
-export interface EpochOnChain { id: number; budget: bigint; claimed: bigint; claims: number; leaves: number; closed: boolean; root: string; dataHash: string; totalScore: bigint }
+export interface EpochOnChain { id: number; budget: bigint; claimed: bigint; claims: number; leaves: number; closed: boolean; root: string; dataHash: string; totalScore: bigint; publishedAt?: number }
 export interface EpochFileRef { epoch: number; root: string; dataHash: string; leaves: number; totalScore: string; budget: string | null }
 
 /**
  * Every published epoch: claimed + unclaimed (open) + expired (closed) = budget with no negative part, the file in git
  * says what the chain says (root, data hash, leaves, total score, the budget recorded at publication), and the
  * lifetime counter Stats.forge_paid equals the sum of the epochs' claimed amounts (forge.rs adds the same amount to both).
+ * An epoch published less than FOREIGN_GRACE_S before `now` whose file is not in this checkout yet is amber: the oracle
+ * commits the file right after the publication, and a check that started in between reads the tree from before it
+ * (the oracle publications row says the same of it; after the grace a missing file is red here).
  */
-export function reconcileVerdict(chain: EpochOnChain[], files: EpochFileRef[], forgePaid: bigint): Row {
+export function reconcileVerdict(chain: EpochOnChain[], files: EpochFileRef[], forgePaid: bigint, now = 0): Row {
   const check = "epoch reconciliation";
   const problems: string[] = [];
+  const pending: string[] = [];
   let budget = 0n, claimed = 0n, unclaimed = 0n, expired = 0n;
   for (const e of chain) {
     if (e.claimed > e.budget) problems.push(`epoch ${e.id}: claimed ${xnt(Number(e.claimed))} above its budget ${xnt(Number(e.budget))}`);
@@ -610,6 +662,7 @@ export function reconcileVerdict(chain: EpochOnChain[], files: EpochFileRef[], f
     if (e.closed) expired += rest;
     else unclaimed += rest;
     const f = files.find((x) => x.epoch === e.id);
+    if (!f && e.publishedAt && now > 0 && now - e.publishedAt < FOREIGN_GRACE_S) { pending.push(`epoch ${e.id} was published ${Math.round((now - e.publishedAt) / 60)} min ago and its file is not committed yet`); continue; }
     if (!f) { problems.push(`epoch ${e.id}: no epoch-${e.id}.json in the repository`); continue; }
     if (f.root !== e.root || f.dataHash !== e.dataHash) problems.push(`epoch ${e.id}: the file's root/data hash differ from the chain`);
     if (f.leaves !== e.leaves) problems.push(`epoch ${e.id}: ${f.leaves} leaves in the file, ${e.leaves} on chain`);
@@ -620,6 +673,7 @@ export function reconcileVerdict(chain: EpochOnChain[], files: EpochFileRef[], f
   if (forgePaid !== claimed) problems.push(`Stats.forge_paid ${xnt(Number(forgePaid))} ≠ Σ claimed ${xnt(Number(claimed))}`);
   const sums = `${chain.length} epoch(s): budget ${xnt(Number(budget))} = claimed ${xnt(Number(claimed))} + unclaimed ${xnt(Number(unclaimed))} + expired ${xnt(Number(expired))}`;
   if (problems.length) return { check, state: "fail", detail: `${problems.join("; ")} (${sums})` };
+  if (pending.length) return { check, state: "warn", detail: `${pending.join("; ")} (${sums})` };
   return { check, state: "ok", detail: `${sums}; every file matches the chain` };
 }
 

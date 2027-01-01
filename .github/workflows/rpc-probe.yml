@@ -1,0 +1,42 @@
+name: RPC probe
+
+# Checks which keyless public RPCs answer GitHub's runners for one chain, the way the oracle reads it (chain id, latest
+# block, eth_getLogs over one oracle chunk on the portal and on the XEN token): scripts/ops/rpc-probe.mjs. Manual only,
+# no secret, read-only token, no write. Its result picks the BSC_RPC_URL repository variable (keyless endpoints only).
+# Actions pinned to commit SHAs (version in the comment), runner image pinned, Node 22, like ci.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chain:
+        description: 'chain id to probe (56 = BSC)'
+        required: false
+        default: '56'
+      rpc:
+        description: 'extra public RPC URLs to try first (comma-separated, never a keyed one: inputs are logged)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe public RPCs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Probe
+        env:
+          CHAIN: ${{ inputs.chain }}
+          RPC: ${{ inputs.rpc }}
+        run: |
+          set -euo pipefail
+          case "$CHAIN" in ''|*[!0-9]*) echo "chain must be digits"; exit 1 ;; esac
+          node scripts/ops/rpc-probe.mjs --chain "$CHAIN" --rpc "$RPC"

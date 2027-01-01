@@ -812,9 +812,10 @@ describe("Moon Forge v3", () => {
     await expectErr(reclaim(live.asset).rpc(), "ArtifactAlive");
     await coreBurn(f.asset, frank);
     const recLamports = big(await bal(P.artifact(f.asset)));
-    const pool0 = big(await bal(P.reward)), x0 = await xs();
+    const pool0 = big(await bal(P.reward)), x0 = await xs(), alive0 = (await cfg()).artifactsAlive[0];
     const rc = await send(reclaim(f.asset));
     expect(event(rc.events, "ArtifactRecycled").orphan).to.equal(true);
+    expect((await cfg()).artifactsAlive[0]).to.equal(alive0 - 1); // the supply slot is freed
     expect(big(await bal(P.reward)) - pool0).to.equal(recLamports);
     expect(big(x0.liveForgedBacking) - big((await xs()).liveForgedBacking)).to.equal(f.backing);
     expect(await connection.getAccountInfo(P.artifact(f.asset))).to.equal(null);
@@ -1263,6 +1264,11 @@ describe("Moon Forge v3", () => {
     const pr = await send(methods.proposeOracle(oracle.publicKey).accountsPartial(oo(newHot)), [newHot]);
     expect(event(pr.events, "OracleHandoverProposed").pendingOracle.toBase58()).to.equal(oracle.publicKey.toBase58());
     await expectErr(methods.acceptOracle().accountsPartial(oo(stranger)).signers([stranger]).rpc(), "NotPendingOracle");
+    // proposing the default key cancels the pending hand-over: the proposed key can no longer accept
+    await send(methods.proposeOracle(PublicKey.default).accountsPartial(oo(newHot)), [newHot]);
+    expect((await cfg()).pendingOracle.toBase58()).to.equal(PublicKey.default.toBase58());
+    await expectErr(methods.acceptOracle().accountsPartial(oo(oracle)).signers([oracle]).rpc(), "NotPendingOracle");
+    await send(methods.proposeOracle(oracle.publicKey).accountsPartial(oo(newHot)), [newHot]);
     // ... and accept_oracle refuses a pending key that set_architect made the payee after the proposal
     const setArchTo = (from: Keypair, to: Keypair) => methods.setArchitect(to.publicKey).accountsPartial({
       config: P.config, architect: from.publicKey, newArchitect: to.publicKey, rewardVault: P.reward,
@@ -1355,6 +1361,9 @@ describe("Moon Forge v3", () => {
     c = await cfg();
     expect(Buffer.from(c.airdropRoot).equals(tr.root)).to.equal(true);
     await expectErr(claimB(w0, c.artifactsMinted[0], tr.proof(1)).rpc(), "InvalidProof");
+    const unlisted = Keypair.generate();
+    await fund(unlisted.publicKey);
+    await expectErr(claimB(unlisted, c.artifactsMinted[0], tr.proof(0)).rpc(), "InvalidProof"); // a wallet not on the list
     const alive0 = c.artifactsAlive[0], price0 = big(c.artifactPrice[0]);
     const ci = await send(claimB(w0, c.artifactsMinted[0], tr.proof(0)));
     const ev = event(ci.events, "ArtifactForged");

@@ -252,12 +252,14 @@ async function x1Checks(prev: Snapshot | null) {
     epochs.map((e) => ({
       id: num(e.account.id), budget: big(e.account.budget), claimed: big(e.account.claimed), claims: num(e.account.claims), leaves: num(e.account.leaves),
       closed: !!e.account.closed, root: hex(e.account.root), dataHash: hex(e.account.dataHash), totalScore: big(e.account.totalScore),
+      publishedAt: num(e.account.publishedAt),
     })),
     files.map((f) => ({
       epoch: f.epoch, root: String(f.root ?? ""), dataHash: String(f.dataHash ?? ""), totalScore: String(f.totalScore ?? "0"),
       leaves: Array.isArray(f.leaves) ? f.leaves.length : Number(f.leaves ?? 0), budget: f.publish?.budget ?? null,
     })),
     big(cfg.stats?.forgePaid),
+    Math.floor(Date.now() / 1000),
   )));
 
   // privileged state: the oracle key, a pending hand-over, the upgrade authority and redeploys, and the pinned keys
@@ -273,6 +275,10 @@ async function x1Checks(prev: Snapshot | null) {
     next.deploy = t ? { slot: auth.lastDeploySlot, day: R.utcDay(t) }
       : prev?.deploy && prev.deploy.slot === auth.lastDeploySlot ? prev.deploy
         : prev?.program && prev.program.lastDeploySlot !== auth.lastDeploySlot ? { slot: auth.lastDeploySlot, day: R.utcDay(now) } : undefined;
+  });
+  await step("SIMD-0500 gate", async () => {
+    const f = await c.getAccountInfo(new PublicKey(R.SIMD_0500_FEATURE), "confirmed");
+    push(R.simd0500Verdict(f ? { owner: f.owner.toBase58(), data: f.data } : null, next.program ? next.program.authority : PIN.upgradeAuthority || "unknown"));
   });
   await step("pin: Config.architect", async () => push(R.pinVerdict("pin: Config.architect", cfg.architect.toBase58(), PIN.architect)));
   await step("pin: IDL authority", async () => {
@@ -595,6 +601,7 @@ async function pagesCheck(epochs: any[]): Promise<{ row: R.Row; newest: { versio
 /** The same pool read four ways: a reader bug (GeckoTerminal's USD for X1) or a dead feed shows as divergence or absence. */
 async function priceChecks() {
   const sources: Record<string, number | null> = {};
+  let staleCandle = false;
   const read = async (name: string, fn: () => Promise<number>) => {
     try { sources[name] = await withTimeout(fn(), 30_000, name); } catch { sources[name] = null; }
   };
@@ -610,9 +617,16 @@ async function priceChecks() {
     read("GeckoTerminal candle", async () => {
       // currency=token: XNT in USDC.X (1 USDC.X = $1); GeckoTerminal's own USD for X1 tokens is wrong
       const j = await getJson(`https://api.geckoterminal.com/api/v2/networks/x1-network/pools/${XNT_POOL}/ohlcv/hour?aggregate=1&limit=1&token=base&currency=token`);
-      return Number(j?.data?.attributes?.ohlcv_list?.[0]?.[4]);
+      // the API returns the newest candle it has: one from hours ago is no reading of the price now (health-rules.ts)
+      const close = R.freshCandleClose(j?.data?.attributes?.ohlcv_list?.[0], Math.floor(Date.now() / 1000));
+      if (close === null) { staleCandle = true; throw new Error("no recent candle"); }
+      return close;
     }),
   ]);
+  if (staleCandle) {
+    delete sources["GeckoTerminal candle"];
+    sources["GeckoTerminal candle (none for the last 3 h)"] = null;
+  }
   push(R.priceVerdict(sources, 5));
 }
 
@@ -749,15 +763,18 @@ async function githubChecks() {
         for (const r of runs) {
           const jobs: any[] = (await api(`actions/runs/${r.id}/jobs?per_page=20`)).jobs ?? [];
           const ep = jobs.find((x) => x.name === "epoch");
-          if (ep && ep.conclusion !== "skipped") real.push({ ...r, conclusion: ep.conclusion });
+          if (ep && ep.conclusion !== "skipped") real.push({ ...r, conclusion: ep.conclusion, epochJob: R.epochJobVerdict(ep) });
         }
         runs = real;
-        if (runs[0]) oracleRun = { ok: runs[0].conclusion === "success", at: Math.floor(Date.parse(runs[0].updated_at) / 1000) };
+        if (runs[0]) oracleRun = { ok: runs[0].epochJob.state !== "fail", at: Math.floor(Date.parse(runs[0].updated_at) / 1000) };
       }
       const last = runs[0];
       if (!last) { add(label, critical ? "fail" : "warn", `no completed run on ${branch} among the last 10`); continue; }
       const ageH = (Date.now() - Date.parse(last.updated_at)) / 3_600_000;
-      add(label, last.conclusion === "success" ? "ok" : critical ? "fail" : "warn", `last run ${last.conclusion}, ${ageH.toFixed(1)} h ago (${last.event})`);
+      // the oracle's epoch job is judged step by step: a failed announcement after a published epoch is amber
+      const ej: { state: R.State; note: string } | undefined = last.epochJob;
+      if (ej) add(label, ej.state === "fail" && !critical ? "warn" : ej.state, `last run ${last.conclusion}, ${ageH.toFixed(1)} h ago (${last.event})${ej.note ? `: ${ej.note}` : ""}`);
+      else add(label, last.conclusion === "success" ? "ok" : critical ? "fail" : "warn", `last run ${last.conclusion}, ${ageH.toFixed(1)} h ago (${last.event})`);
     } catch (e) {
       add(label, "warn", `could not read the runs: ${short(e, 80)}`);
     }

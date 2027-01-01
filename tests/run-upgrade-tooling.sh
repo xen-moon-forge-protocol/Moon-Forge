@@ -225,6 +225,24 @@ expect 3 "s9 --send refuses before the date" s9-send-date.log $U/s9.mjs "${S9[@]
 expect 3 "s9 refuses a key file that is not the DEPLOY_KEY" s9-wrongkey.log $U/s9.mjs "${S9[@]}" --deploy-key-file "$PAYEE" --not-before 2026-10-01T00:00:00Z --send
 expect 3 "s9 refuses without the key file" s9-nokey.log $U/s9.mjs "${S9[@]}" --not-before 2026-10-01T00:00:00Z --send
 expect 1 "s9 dry run refuses another S6 slot" s9-slot.log $U/s9.mjs "${S9B[@]}" --expect-deploy-slot $((S6_SLOT+1)) --not-before 2026-10-01T00:00:00Z
+# proof-plan fixtures (on a local validator the plan gates are reported, enforced only on mainnet): 14 consecutive OK days
+# ending today pass the stable-days gate; a FAIL in the middle restarts the count; "pending" inside a sentence is not a pending row
+proof_fixture() { # <file> <day that FAILs, 0 = none>
+  { printf '## Rows\n\n| # | Front | Flow | Transaction(s) | Result | Date |\n|---|---|---|---|---|---|\n'
+    echo '| 1 | forge | burn | 5xTx | ok, no longer pending | 2026-12-22 |'
+    echo '| 2 | games | duel | after the freeze | after the freeze | |'
+    echo '| 3 | seat | resign | localnet: done; mainnet: after the freeze | done | 2026-12-22 |'
+    printf '\n## Stable days\n\n| Day | Date (UTC) | Health run | Result |\n|---|---|---|---|\n'
+    for i in $(seq 1 14); do echo "| $i | $(date -u -d "$((14-i)) days ago" +%F) | run $i | $([ "$i" = "$2" ] && echo FAIL || echo OK) |"; done
+  } >"$1"
+}
+proof_fixture "$WORK/run/proof-ok.md" 0; proof_fixture "$WORK/run/proof-fail.md" 7
+expect 0 "s9 dry run with 14 consecutive stable days" s9-proof-ok.log $U/s9.mjs "${S9[@]}" --not-before 2026-10-01T00:00:00Z --proof "$WORK/run/proof-ok.md"
+has "s9: 14 consecutive stable days pass the gate" s9-proof-ok.log 'ok   stable days: 14 consecutive health days with no FAIL'
+has "s9: a cell merely containing \"pending\" is not a pending row" s9-proof-ok.log 'ok   proof plan: every row done'
+expect 0 "s9 dry run with a FAIL in the middle (reported on a local validator)" s9-proof-fail.log $U/s9.mjs "${S9[@]}" --not-before 2026-10-01T00:00:00Z --proof "$WORK/run/proof-fail.md" --override-published-gates
+has "s9: a FAIL in the middle restarts the count (7 of 14)" s9-proof-fail.log 'info stable days: 7 of 14 consecutive stable days'
+has "s9 --override-published-gates prints the overridden gates" s9-proof-fail.log 'PUBLISHED GATES OVERRIDDEN: --not-before .*--proof '
 snap "$WORK/run/snap-s7b.json"; same "the s9 dry and refused runs changed no account" same-s7.log "$WORK/run/snap-s7.json" "$WORK/run/snap-s7b.json"
 expect 0 "s9 --send: IDL authority erased + upgrade authority none, one transaction" s9-send.log $U/s9.mjs "${S9[@]}" --deploy-key-file "$DK" --not-before 2026-10-01T00:00:00Z --send
 solana program show "$PROGRAM" -u "$LOCAL" >"$LOG/s9-program-show.log" 2>&1 || true

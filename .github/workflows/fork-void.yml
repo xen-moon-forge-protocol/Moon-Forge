@@ -1,0 +1,275 @@
+name: Fork void (Tachyon)
+
+# The fork part of docs/PROOF-2026-11.md rows 25 ("void during the hold") and 36 ("void_extra_epoch with its bond during
+# the hold"): tests/fork-void.sh sends a REAL void_epoch, and a real void_extra_epoch when an extra epoch is inside its
+# hold, on a local Tachyon test validator that runs the LIVE binary over a read-only copy of X1 mainnet's current state
+# (X1 mainnet's feature set, --clone-feature-set), signed by a throwaway voider funded by the local faucet; every effect
+# is then asserted (epoch closed, bond to the reward pool, returned-to-pool / returned-to-pot fields, seat counters, a
+# minimum - 1 bond refused with BondTooSmall, a second void refused with EpochClosed, no other account touched).
+#
+# When to dispatch: within 48 h (CLAIM_HOLD) after a weekly epoch is published (Sunday 00:00 UTC, can be late). The first
+# job reads mainnet and stops at once outside the hold: "skipped: epoch N hold ended at <UTC>", a red run unless
+# allow_skip is ticked. rehearse_hold edits the cloned newest epochs so the flow can be exercised outside the window;
+# such a run is marked REHEARSAL on every line and is never a proof row.
+#
+# Three jobs:
+#   hold      read-only census of mainnet and the hold check (seconds), so that a late dispatch never costs a build;
+#   tachyon   the same Tachyon build as x1-runtime-rehearsal.yml (same pins, same cache key: a cached build is reused);
+#   fork      tests/fork-void.sh with FORK_VALIDATOR = tachyon-test-validator; a fresh census is taken there.
+# It only READS X1 mainnet and never sends a transaction there. No secrets. Manual only: Actions -> Fork void (Tachyon)
+# -> Run workflow. Artifact: the fork log, the validator log, the census summary (hold.json) and summary.txt. Actions
+# pinned to commit SHAs (version in the comment), the same pins as x1-runtime-rehearsal.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tachyon_tag:
+        description: 'Tachyon release tag (github.com/x1-labs/tachyon)'
+        required: true
+        default: 'v4.1.3'
+      tachyon_commit:
+        description: 'Commit the tag must point to (the run fails otherwise)'
+        required: true
+        default: 'c9c029de7bdeda2cf2706f48e62a93eb23ea9e43'
+      allow_skip:
+        description: 'Outside the hold: report "skipped" and end green (default: red)'
+        type: boolean
+        default: false
+      rehearse_hold:
+        description: 'REHEARSAL ONLY (never a proof row): move the cloned newest epochs into the hold'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-void
+  cancel-in-progress: false
+
+env:
+  X1_RPC: 'https://rpc.mainnet.x1.xyz'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  hold:
+    name: Census and hold check (read-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.hold.outputs.run }}
+    env:
+      TACHYON_TAG: ${{ inputs.tachyon_tag }}
+      TACHYON_COMMIT: ${{ inputs.tachyon_commit }}
+      ALLOW_SKIP: ${{ inputs.allow_skip }}
+      REHEARSE: ${{ inputs.rehearse_hold }}
+    steps:
+      - name: Tag and commit
+        run: |
+          set -euo pipefail
+          [[ "$TACHYON_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "::error::tachyon_tag '$TACHYON_TAG' is not a tag name"; exit 1; }
+          [[ "$TACHYON_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::tachyon_commit must be a full 40-hex commit id"; exit 1; }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: tests/ dependencies (lockfile)
+        working-directory: tests
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Census and hold
+        id: hold
+        run: |
+          set -uo pipefail
+          d="$RUNNER_TEMP/census"
+          node tests/fork-void.mjs census "$X1_RPC" "$d" || { echo "::error::census failed"; exit 1; }
+          [ "$REHEARSE" = true ] && node tests/fork-void.mjs shift-hold "$d"
+          flag=(); [ "$ALLOW_SKIP" = true ] && flag=(--allow-skip)
+          node tests/fork-void.mjs hold "$d" "${flag[@]}" | tee hold.txt
+          rc=${PIPESTATUS[0]}
+          case "$rc" in
+            0) echo "run=yes" >> "$GITHUB_OUTPUT" ;;
+            3) echo "run=no" >> "$GITHUB_OUTPUT"; { echo '```'; cat hold.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" ;;
+            *) { echo '```'; cat hold.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; echo "::error::$(head -n 1 hold.txt)"; exit 1 ;;
+          esac
+
+  tachyon:
+    name: Build Tachyon (test validator, CLI, keygen)
+    needs: hold
+    if: needs.hold.outputs.run == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      TACHYON_TAG: ${{ inputs.tachyon_tag }}
+      TACHYON_COMMIT: ${{ inputs.tachyon_commit }}
+    steps:
+      # the same key as x1-runtime-rehearsal.yml: a build cached by either workflow serves both
+      - name: Cache the Tachyon binaries (keyed by the commit)
+        id: bin-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: tachyon-bin
+          key: tachyon-bin-${{ runner.os }}-${{ inputs.tachyon_commit }}
+
+      - name: The tag still points to the commit (cached binaries)
+        if: steps.bin-cache.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          refs=$(git ls-remote https://github.com/x1-labs/tachyon.git "refs/tags/$TACHYON_TAG" "refs/tags/$TACHYON_TAG^{}")
+          echo "$refs"
+          got=$(echo "$refs" | awk '/\^\{\}$/ {print $1}')
+          [ -n "$got" ] || got=$(echo "$refs" | awk 'NR == 1 {print $1}')
+          [ "$got" = "$TACHYON_COMMIT" ] || { echo "::error::tag $TACHYON_TAG points to '$got', not to $TACHYON_COMMIT"; exit 1; }
+
+      - name: Disk space (frees preinstalled SDKs only when short)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          df -h /
+          avail=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if [ "$avail" -lt 30 ]; then
+            echo "only ${avail} GB free: removing preinstalled SDKs this build does not use"
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            df -h /
+          fi
+
+      - name: Build packages
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libudev-dev llvm clang libprotobuf-dev protobuf-compiler libclang-dev libssl-dev pkg-config zlib1g-dev cmake
+
+      - name: Clone Tachyon ${{ inputs.tachyon_tag }} (github.com/x1-labs/tachyon)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$TACHYON_TAG" https://github.com/x1-labs/tachyon.git tachyon-src
+          head=$(git -C tachyon-src rev-parse HEAD)
+          git -C tachyon-src log -1 --format='%H %cI %s'
+          [ "$head" = "$TACHYON_COMMIT" ] || { echo "::error::tag $TACHYON_TAG is commit $head, not $TACHYON_COMMIT"; exit 1; }
+
+      - name: Rust toolchain of the Tachyon tree (rust-toolchain.toml)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        working-directory: tachyon-src
+        run: |
+          set -euo pipefail
+          cat rust-toolchain.toml
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          [ -n "$channel" ] || { echo "::error::no channel in rust-toolchain.toml"; exit 1; }
+          rustup toolchain install "$channel" --profile minimal
+          rustc --version
+          cargo --version
+
+      - name: cargo build --release (tachyon-test-validator, solana, solana-keygen)
+        if: steps.bin-cache.outputs.cache-hit != 'true'
+        working-directory: tachyon-src
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          cargo build --release -j "$(nproc)" \
+            -p agave-validator --bin tachyon-test-validator \
+            -p solana-cli --bin solana \
+            -p solana-keygen --bin solana-keygen
+          echo "build took $(( ($(date +%s) - start) / 60 )) min on $(nproc) cores"
+          mkdir -p ../tachyon-bin
+          cp target/release/tachyon-test-validator target/release/solana target/release/solana-keygen ../tachyon-bin/
+
+      - name: Versions and hashes of the binaries
+        run: |
+          set -euo pipefail
+          cd tachyon-bin
+          ./tachyon-test-validator --version
+          ./solana --version
+          sha256sum tachyon-test-validator solana solana-keygen | tee SHA256SUMS
+
+      - name: Upload the Tachyon binaries (for the fork job)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tachyon-binaries
+          path: tachyon-bin/
+          if-no-files-found: error
+          retention-days: 7
+
+  fork:
+    name: Real void on a mainnet fork (Tachyon test validator)
+    needs: [hold, tachyon]
+    if: needs.hold.outputs.run == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ALLOW_SKIP: ${{ inputs.allow_skip }}
+      REHEARSE: ${{ inputs.rehearse_hold }}
+      TACHYON_TAG: ${{ inputs.tachyon_tag }}
+      TACHYON_COMMIT: ${{ inputs.tachyon_commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Download the Tachyon binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tachyon-binaries
+          path: ${{ runner.temp }}/tachyon-bin
+
+      - name: Binaries
+        run: |
+          set -euo pipefail
+          tb="$RUNNER_TEMP/tachyon-bin"
+          chmod +x "$tb/tachyon-test-validator" "$tb/solana" "$tb/solana-keygen"
+          (cd "$tb" && sha256sum -c SHA256SUMS)
+          echo "TACHYON_BIN=$tb" >> "$GITHUB_ENV"
+
+      - name: tests/ dependencies (lockfile)
+        working-directory: tests
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Fork void (tests/fork-void.sh)
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          flags=()
+          [ "$ALLOW_SKIP" = true ] && flags+=(--allow-skip)
+          [ "$REHEARSE" = true ] && flags+=(--rehearse-hold)
+          FORK_VALIDATOR="$TACHYON_BIN/tachyon-test-validator" FORK_VALIDATOR_ARGS="--url $X1_RPC --clone-feature-set" \
+          FORK_DIR="$RUNNER_TEMP/fork-void" bash tests/fork-void.sh "${flags[@]}" 2>&1 | tee ci-logs/fork-void.log
+
+      - name: Summary
+        if: always()
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          w="$RUNNER_TEMP/fork-void"
+          [ -f "$w/ledger/validator.log" ] && tail -n 20000 "$w/ledger/validator.log" > ci-logs/validator.log || true
+          [ -f "$w/hold.json" ] && cp "$w/hold.json" ci-logs/hold.json || true
+          {
+            echo "Fork void: docs/PROOF-2026-11.md rows 25 and 36 (fork part)"
+            echo "date (UTC): $(date -u +%FT%TZ)"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (ref $GITHUB_REF_NAME, commit $GITHUB_SHA)"
+            echo "validator: Tachyon $TACHYON_TAG ($TACHYON_COMMIT), $("$TACHYON_BIN/tachyon-test-validator" --version 2>/dev/null || echo 'version not read'), X1 mainnet feature set"
+            [ "$REHEARSE" = true ] && echo "REHEARSAL: the cloned newest epochs were edited; this run is NOT a proof row"
+            [ -f ci-logs/fork-void.log ] && echo "log sha256 $(sha256sum ci-logs/fork-void.log | cut -d' ' -f1)"
+            grep -E '^(census|live binary|mainnet state|void_epoch|void_extra_epoch|skipped|summary|fork void)' ci-logs/fork-void.log 2>/dev/null || echo "no fork log"
+          } > ci-logs/summary.txt
+          cat ci-logs/summary.txt
+          { echo '```'; cat ci-logs/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fork-void
+          path: ci-logs/
+          if-no-files-found: ignore
+          retention-days: 90

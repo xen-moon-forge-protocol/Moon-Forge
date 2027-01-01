@@ -13,11 +13,15 @@
 //   no upgrade authority; INITIAL_KEEPER is the only key that can create the seat until 2026-12-16 00:00 UTC, anyone with a bond of at least 20 XNT from then).
 // DRY RUN by default (the freeze transaction is simulated without signatures). --send signs with the DEPLOY_KEY file;
 // on X1 mainnet it also needs --mainnet. Then the health pins move to "none" / erased (--pins, written only after a
-// verified freeze). Exit 0 = green / frozen, 1 = a check failed, 2 = usage, 3 = refused.
+// verified freeze). On X1 mainnet --not-before earlier than its default and a non-default --proof / --idl / --pin-file /
+// --elf / --elf-sha are refused unless --override-published-gates (then printed as PUBLISHED GATES OVERRIDDEN).
+// Exit 0 = green / frozen, 1 = a check failed, 2 = usage error, 3 = refused before sending; after --send: 4 = the freeze
+// transaction confirmed but its state not yet visible on this RPC (re-run to verify), 5 = after the freeze result line,
+// the health pins file could not be written.
 import fs from 'fs';
 import path from 'path';
 import {
-  web3, P, MAINNET_RPC, ERASED, LIVE_DEPLOY_SLOT, IDL_V3_FILE, PINS_FILE, LOADER_ID, parseArgs, pubkeyArg, loadKeyFile, matchKey, connectTo, sendMode, header,
+  web3, P, MAINNET_RPC, ERASED, LIVE_DEPLOY_SLOT, IDL_V3_FILE, PINS_FILE, X1V3_FILE, readPin, LOADER_ID, parseArgs, pubkeyArg, loadKeyFile, matchKey, connectTo, sendMode, header,
   iso, b58, Gates, loadIdl, makeDecoder, readJson, sameJson, sha256, readProgram, deployedElfSha, readIdlAccount, fetchDecoded, readPinsFile,
   loaderSetAuthorityIx, idlSetAuthorityIx, cuLimit, printIxs, simulateIxs, printSimulation, sendIxs, elfExpectation, balance, xnt, refuse, run, anchor,
 } from './lib.mjs';
@@ -25,21 +29,41 @@ import { applyPins } from './pins.mjs';
 import { ROOT } from './lib.mjs';
 
 /**
+ * A cell that is "pending", starts with the token "pending", or has a part labelled with it ("localnet: pending",
+ * "mainnet: done; localnet: pending"): the token right after the start, a ':' or a ';'. Not the word anywhere in the
+ * text ("ok, no longer pending" is not pending).
+ */
+const isPending = (cell) => /(?:^|[:;]\s*)pending\b/i.test((cell ?? '').trim());
+const DAY_MS = 86_400_000;
+const dayMs = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d ?? '') ? Date.parse(`${d}T00:00:00Z`) : NaN);
+
+/**
  * The freeze conditions as the proof plan records them: the rows of its "Rows" table whose transaction or result
- * column still says "pending" (a step that can only happen after the freeze is written "after the freeze", not "pending"), and the stable days of its
- * "Stable days" table whose result is filled in and is not a FAIL.
+ * cell is "pending" (a step that can only happen after the freeze is written "after the freeze", not "pending"), and
+ * the current streak of its "Stable days" table (IMMUTABILITY.md: 14 CONSECUTIVE stable days, a FAIL restarts the
+ * count): the trailing run of filled rows (health run and result written) with no FAIL and consecutive UTC dates,
+ * ending with the last filled row.
  */
 export function proofPlanState(file) {
   let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch { return { error: `cannot read the proof plan ${file}`, pendingRows: [], stableDays: 0 }; }
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return { error: `cannot read the proof plan ${file}`, pendingRows: [], stableDays: 0, runFrom: null, runTo: null, lastDate: null }; }
   const section = (title) => (text.split(/^## /m).find((p) => p.startsWith(title)) ?? '');
   const cells = (line) => line.split('|').slice(1, -1).map((c) => c.trim());
   const rows = section('Rows').split('\n').filter((l) => /^\| *\d+ *\|/.test(l)).map(cells);
-  const pendingRows = rows.filter((r) => /pending/i.test(`${r[3]} ${r[4]}`)).map((r) => r[0]);
+  const pendingRows = rows.filter((r) => isPending(r[3]) || isPending(r[4])).map((r) => r[0]);
   const days = section('Stable days').split('\n').filter((l) => /^\| *\d+ *\| *\d{4}-/.test(l)).map(cells);
-  const stableDays = days.filter((d) => d[2] && !/pending/i.test(d[2]) && d[3] && !/fail/i.test(d[3])).length;
-  if (!rows.length || !days.length) return { error: `${file} has no Rows or Stable days table`, pendingRows, stableDays };
-  return { error: null, pendingRows, stableDays };
+  const filled = days.filter((d) => d[2] && !isPending(d[2]) && d[3]);
+  let stableDays = 0;
+  for (let i = filled.length - 1; i >= 0; i--) {
+    const d = filled[i];
+    if (/fail/i.test(d[3]) || !Number.isFinite(dayMs(d[1]))) break;
+    if (i < filled.length - 1 && dayMs(filled[i + 1][1]) - dayMs(d[1]) !== DAY_MS) break;
+    stableDays++;
+  }
+  const run = filled.slice(filled.length - stableDays);
+  const state = { pendingRows, stableDays, runFrom: run[0]?.[1] ?? null, runTo: run.at(-1)?.[1] ?? null, lastDate: filled.at(-1)?.[1] ?? null };
+  if (!rows.length || !days.length) return { error: `${file} has no Rows or Stable days table`, ...state };
+  return { error: null, ...state };
 }
 
 const USAGE = `usage: node scripts/upgrade/s9.mjs --deploy-key <pubkey> --expect-deploy-slot <n> [options]   (dry run unless --send)
@@ -55,11 +79,45 @@ const USAGE = `usage: node scripts/upgrade/s9.mjs --deploy-key <pubkey> --expect
   --pins <file>              default oracle/src/health-pins.json (written only after a verified freeze)
   --proof <file>             default docs/PROOF-2026-11.md (on mainnet every row done + 14 stable days, else refused)
   --send                     sign and send the freeze (else dry run)
-  --mainnet                  required together with --send on X1 mainnet`;
+  --mainnet                  required together with --send on X1 mainnet
+  --override-published-gates on X1 mainnet, allow --not-before earlier than its default and a non-default --proof, --idl,
+                             --pin-file, --elf / --elf-sha (printed as "PUBLISHED GATES OVERRIDDEN: ...")
+exit: 0 green / frozen, 1 a check failed, 2 usage error, 3 refused before sending, 4 (after --send) confirmed but not
+      yet visible on this RPC, 5 (after the freeze result line) the pins file not written`;
 const args = parseArgs(process.argv.slice(2), {
   rpc: 'string', 'deploy-key': 'string', 'deploy-key-file': 'string', 'expect-deploy-slot': 'string', elf: 'string', 'elf-sha': 'string',
   'elf-bytes': 'string', 'pin-file': 'string', idl: 'string', 'not-before': 'string', 'not-after': 'string', pins: 'string', proof: 'string', send: 'bool', mainnet: 'bool',
+  'override-published-gates': 'bool',
 }, USAGE);
+const DEFAULT_NOT_BEFORE = '2027-01-05T00:00:00Z';
+const DEFAULT_PROOF = path.join(ROOT, 'docs', 'PROOF-2026-11.md');
+
+/** The flags that differ from the published defaults (only refused on X1 mainnet, without --override-published-gates). */
+function publishedGateOverrides(notBefore) {
+  const out = [];
+  const differs = (v, def) => v !== undefined && path.resolve(v) !== path.resolve(def);
+  if (notBefore < Date.parse(DEFAULT_NOT_BEFORE)) out.push(`--not-before ${new Date(notBefore).toISOString()} (default ${DEFAULT_NOT_BEFORE})`);
+  if (differs(args.proof, DEFAULT_PROOF)) out.push(`--proof ${args.proof}`);
+  if (differs(args.idl, IDL_V3_FILE)) out.push(`--idl ${args.idl}`);
+  if (differs(args['pin-file'], X1V3_FILE)) out.push(`--pin-file ${args['pin-file']}`);
+  if (args.elf || args['elf-sha'] || args['elf-bytes']) {
+    let pin = null;
+    try { pin = readPin(X1V3_FILE); } catch { pin = null; }
+    const exp = elfExpectation(args);
+    if (!pin || !exp || exp.sha256 !== pin.sha256 || exp.bytes !== pin.bytes) out.push(`${args.elf ? `--elf ${args.elf}` : `--elf-sha ${args['elf-sha']} --elf-bytes ${args['elf-bytes']}`} (not the UPGRADED_ELF pin)`);
+  }
+  return out;
+}
+
+/** After the freeze result line: the health pins; a failure to write them is exit 5, the freeze itself stands. */
+async function writeFreezePins(c) {
+  const file = args.pins || PINS_FILE;
+  let n;
+  try { n = await applyPins(c.conn, 's9', {}, { file, write: true }); } catch (e) { n = String(e.message || e).slice(0, 160); }
+  if (!n) return 0;
+  console.log(`\nS9: the program is frozen, but the health pins file ${file} was NOT written (${typeof n === 'number' ? `${n} error(s) above` : n}): fix it, then run \`node scripts/upgrade/pins.mjs --stage s9 --rpc ${c.rpc} --pins ${file} --write\``);
+  return 3;
+}
 
 async function main() {
   const c = await connectTo(args.rpc || MAINNET_RPC);
@@ -74,9 +132,13 @@ async function main() {
   console.log('\nchecks before the freeze (read-only)');
 
   // date
-  const notBefore = Date.parse(args['not-before'] || '2027-01-05T00:00:00Z');
+  const notBefore = Date.parse(args['not-before'] || DEFAULT_NOT_BEFORE);
   const notAfter = Date.parse(args['not-after'] || '2027-01-15T23:59:59Z');
   if (!Number.isFinite(notBefore) || !Number.isFinite(notAfter)) refuse('--not-before / --not-after must be ISO times');
+  // the published gates (IMMUTABILITY.md): on X1 mainnet the defaults hold unless overridden, loudly
+  const overrides = publishedGateOverrides(notBefore);
+  if (c.mainnet && overrides.length && !args['override-published-gates']) refuse(`on X1 mainnet these flags differ from the published gates: ${overrides.join('; ')} (only with --override-published-gates)`);
+  if (args['override-published-gates']) console.log(`\n  PUBLISHED GATES OVERRIDDEN: ${overrides.length ? overrides.join('; ') : 'none (every flag is at its published default)'}`);
   const slot = await conn.getSlot('confirmed');
   const chainNow = (await conn.getBlockTime(slot).catch(() => null)) ?? Math.floor(Date.now() / 1000);
   G.check(chainNow * 1000 >= notBefore, 'date', `chain time ${iso(chainNow)} >= ${new Date(notBefore).toISOString()}`, `chain time ${iso(chainNow)} is before ${new Date(notBefore).toISOString()} (S7 + 14 stable days)`);
@@ -90,10 +152,7 @@ async function main() {
   const erased = idl.exists && idl.authority.toBase58() === ERASED;
   if (frozen && erased) {
     console.log(`  the program is already frozen: upgrade authority none, IDL authority ${ERASED}; nothing to send`);
-    if (send) {
-      const n = await applyPins(conn, 's9', {}, { file: args.pins || PINS_FILE, write: true });
-      return n ? 1 : 0;
-    }
+    if (send) return writeFreezePins(c);
     return 0;
   }
   if (frozen !== erased) G.fail('half-frozen', `upgrade authority ${b58(prog.authority)}, IDL authority ${idl.exists ? idl.authority.toBase58() : '-'}: only one power is gone (this tool always sends both together); finish with the CLI for the other one`);
@@ -131,7 +190,7 @@ async function main() {
   } catch (e) { G.info('buffers of the DEPLOY_KEY', `not listed by this RPC (${String(e.message || e).slice(0, 80)})`); }
   // the published freeze conditions (IMMUTABILITY.md): every proof-plan row done and 14 stable days recorded, read from
   // the plan itself; on mainnet a missing one refuses the freeze, on a rehearsal cluster it is only reported
-  const plan = proofPlanState(args.proof || path.join(ROOT, 'docs', 'PROOF-2026-11.md'));
+  const plan = proofPlanState(args.proof || DEFAULT_PROOF);
   // on the no-later-than day the published rule burns as is (the missing fronts delisted, the gap stated in the record)
   const lastDay = chainNow * 1000 >= Date.parse(new Date(notAfter).toISOString().slice(0, 10));
   const planGate = (cond, name, okD, failD) => {
@@ -141,7 +200,13 @@ async function main() {
     return G.fail(name, failD);
   };
   planGate(!plan.error && plan.pendingRows.length === 0, 'proof plan', 'every row done (steps written "after the freeze" excepted)', plan.error ?? `rows still pending: ${plan.pendingRows.join(', ')}`);
-  planGate(!plan.error && plan.stableDays >= 14, 'stable days', `${plan.stableDays} health days recorded with no FAIL`, plan.error ?? `${plan.stableDays} of 14 stable days recorded in the plan`);
+  // the streak must still be unbroken on the day of the freeze: its last filled day is today or yesterday (chain time, UTC)
+  const today = new Date(chainNow * 1000).toISOString().slice(0, 10);
+  const yesterday = new Date((chainNow - 86_400) * 1000).toISOString().slice(0, 10);
+  const fresh = plan.lastDate === today || plan.lastDate === yesterday;
+  const range = plan.stableDays ? ` (${plan.runFrom} .. ${plan.runTo})` : '';
+  planGate(!plan.error && plan.stableDays >= 14 && fresh, 'stable days', `${plan.stableDays} consecutive health days with no FAIL${range}`,
+    plan.error ?? `${plan.stableDays} of 14 consecutive stable days${range}${fresh ? '' : `; the last filled day ${plan.lastDate ?? '-'} is not today (${today}) or yesterday by chain time`}`);
   G.info('manual', 'the owner signs the S9 sheet; SECURITY.md / IMMUTABILITY.md get the hashes after');
 
   // the freeze transaction
@@ -159,16 +224,25 @@ async function main() {
 
   const r = await sendIxs(conn, ixs, [kp]);
   console.log(`  landed: slot ${r.slot}, block time ${iso(r.blockTime)}, fee ${r.fee} lamports`);
-  const p2 = await readProgram(conn);
-  const i2 = await readIdlAccount(conn);
-  const ok = p2.authority === null && i2.exists && i2.authority.toBase58() === ERASED;
-  console.log(`  ${ok ? 'ok  ' : 'FAIL'} upgrade authority ${b58(p2.authority)}, IDL authority ${i2.exists ? i2.authority.toBase58() : '-'}`);
-  if (!ok) return 1;
+  // the RPC may lag the confirmation: poll at `confirmed` (10 x 1 s), then once at `finalized`
+  const readFrozen = async (commitment) => {
+    try {
+      const p = await readProgram(conn, { commitment });
+      const i = await readIdlAccount(conn, commitment);
+      const up = p.error ? `unreadable (${p.error})` : b58(p.authority);
+      const ia = i.exists ? i.authority.toBase58() : '-';
+      return { ok: !p.error && p.authority === null && i.exists && ia === ERASED, line: `upgrade authority ${up}, IDL authority ${ia} (${commitment})` };
+    } catch (e) { return { ok: false, line: `not readable at ${commitment} (${String(e.message || e).slice(0, 120)})` }; }
+  };
+  let v = { ok: false, line: '' };
+  for (let k = 0; k < 10 && !v.ok; k++) { if (k) await new Promise((res) => setTimeout(res, 1000)); v = await readFrozen('confirmed'); }
+  if (!v.ok) v = await readFrozen('finalized');
+  console.log(`  ${v.ok ? 'ok  ' : 'WAIT'} ${v.line}`);
+  if (!v.ok) { console.log(`\ntransaction ${r.sig} confirmed; state not yet visible on this RPC: re-run the tool to verify`); return 4; }
   console.log(`  independent checks: solana program show 57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9 -u ${c.rpc}   (Authority: none)`);
   console.log(`                      anchor idl authority 57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9 --provider.cluster ${c.rpc}   (${ERASED})`);
   console.log(`  for SECURITY.md / IMMUTABILITY.md: frozen in transaction ${r.sig} (slot ${r.slot}, ${iso(r.blockTime)}); deployed ELF sha256 ${exp.sha256} (${exp.bytes} B), last-deploy slot ${prog.deploySlot}`);
-  const n = await applyPins(conn, 's9', {}, { file: args.pins || PINS_FILE, write: true });
-  return n ? 1 : 0;
+  return writeFreezePins(c);
 }
 
 run(main);

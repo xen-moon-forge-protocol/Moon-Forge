@@ -4,7 +4,7 @@
 
 Artifacts are Metaplex Core NFTs in the collection `7Re1n5DsnvyJnDTiaaZZ1f9G9REPRwb2Br7SYVYCfpzK` (PDA `["collection"]` of the program `57UE1U1t23ztg2noLp8pcpGW1B1Xw25rLH6ra9Mchea9`). Their update authority is the program PDA `["artifact_authority"]` (`5BHQBgoTjUMhwkzTKtcgZPQEuwWkEcrRNZERNcm9Nzx1`); no person holds it. An asset outside this collection is not a Moon Forge Artifact, whatever its name or image.
 
-An Artifact holds a floor you can take back by recycling it. From the epoch published on or after 2026-12-20, while an Artifact forged after the upgrade is held by a wallet that burns XEN, that wallet can receive a weekly usage rebate from the extra pot, which only forges fund; until then the extra pot only receives. It is not needed to burn, claim or play anything.
+An Artifact holds a floor you can take back by recycling it. From the epoch published on or after 2026-12-20, while an Artifact forged after the upgrade is held by a wallet that burns XEN, that wallet can receive a weekly usage rebate from the extra pot, which only forges fund; before it the extra pot only received. It is not needed to burn, claim or play anything.
 
 ## Tiers and prices
 

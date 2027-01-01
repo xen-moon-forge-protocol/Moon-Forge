@@ -13,7 +13,10 @@ Rules shared by every script:
   (`--payee`, `--keeper`, `--deploy-key`, ...). Any other key is refused before anything is sent.
 - **Safe to re-run.** Every step re-reads the chain first and is skipped when already done. The sender never resends a
   transaction: after a timeout, run the script again.
-- **Exit codes.** 0 = green, 1 = a check or step failed, 2 = usage error, 3 = refused before sending.
+- **Exit codes.** 0 = green, 1 = a check or step failed, 2 = usage error, 3 = refused before sending. `s9.mjs` adds
+  two codes after `--send`: 4 = the freeze transaction confirmed but this RPC does not show its state yet (re-run the
+  tool to verify), and 5 = after the freeze result line, the health pins file could not be written (the freeze stands;
+  write the pins with `pins.mjs --stage s9 --write`).
 
 Dependencies come from `oracle/node_modules` (else `tests/node_modules`): run `npm ci --ignore-scripts` in `oracle/` first.
 
@@ -96,9 +99,21 @@ together or neither does. Before that, it checks:
 - the on-chain IDL equals the final file (if it does not, the script prints the `anchor idl upgrade` command to run
   first);
 - the S7 accounts exist (OracleSeat, ExtraState), and `Config.architect` equals the pinned payee. The HouseKeeper is
-  only reported: the freeze does not change who can arm it later.
+  only reported: the freeze does not change who can arm it later;
+- the proof plan (`--proof`, default `docs/PROOF-2026-11.md`): no row whose transaction or result cell is `pending`,
+  starts with the word `pending` or has a part labelled `pending` (`localnet: pending`; not the word inside a sentence), and 14 consecutive stable days: the trailing run of filled rows of its "Stable
+  days" table with no FAIL and consecutive UTC dates, ending with the last filled row, which must be today or yesterday
+  by chain time. The run length and its date range are printed. Enforced on X1 mainnet only (reported elsewhere).
 
-After a verified freeze, it moves the health pins to "none" and "erased".
+On X1 mainnet the published gates cannot be moved by a flag: a `--not-before` earlier than 2027-01-05 00:00 UTC, or a
+`--proof`, `--idl`, `--pin-file`, `--elf` / `--elf-sha` other than the default (an ELF equal to the `UPGRADED_ELF` pin
+counts as the default), is refused unless `--override-published-gates` is given, and then the output carries the line
+`PUBLISHED GATES OVERRIDDEN: <list>`.
+
+After the freeze transaction confirms, it reads both authorities up to 10 times at 1 s intervals (`confirmed`), then
+once at `finalized`. If the RPC still does not show the freeze, it prints `transaction <sig> confirmed; state not yet
+visible on this RPC: re-run the tool to verify` and exits 4. After a verified freeze, it moves the health pins to
+"none" and "erased"; if that file cannot be written it exits 5 with the command to write it.
 
 **`pins.mjs`** updates `oracle/src/health-pins.json`. It sets a pin only to a key that both the chain shows and the
 sheet names, and it writes the file only with `--write`. Stages: `s6`, `s7` (the keeper pin is left as it is while no

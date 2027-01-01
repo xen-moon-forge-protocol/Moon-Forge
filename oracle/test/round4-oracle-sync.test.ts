@@ -241,6 +241,12 @@ test("heartbeat: the announcement says what happened, nothing more (no entry, bu
   assert(/heartbeat/.test(t) && /budget 0 XNT/.test(t) && /nothing paid/.test(t), t);
   assert(xLength(t) <= 280, `${xLength(t)} characters`);
   assert(!/yield|profit|return|earn|invest/i.test(t), "no investment wording");
+  // epoch 3 (2026-12-27): one skipped chain made the post 298 characters and X refused it
+  const one = heartbeatText({ ...hb, epoch: 3, chains: [{ name: "BSC", skipped: true }, { name: "Base" }] });
+  assert(xLength(one) <= 280 && /Epoch 3 published/.test(one) && /BSC read next week/.test(one) && /budget 0 XNT/.test(one), `${xLength(one)}: ${one}`);
+  // worst case: a three-digit epoch with every chain skipped
+  const all = heartbeatText({ ...hb, epoch: 104, chains: ["Optimism", "BSC", "Polygon", "Avalanche", "Base"].map((name) => ({ name, skipped: true })) });
+  assert(xLength(all) <= 280 && /Epoch 104 published/.test(all) && /read next week/.test(all) && /nothing paid/.test(all), `${xLength(all)}: ${all}`);
 });
 
 test("epoch post: the real first v3 epoch and a worst case both fit a post (epoch 2 came to 400 characters)", () => {

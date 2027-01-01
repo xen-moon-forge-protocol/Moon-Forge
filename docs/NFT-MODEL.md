@@ -1,6 +1,6 @@
 # Artifacts: the two-pot model
 
-*Status 2026-12-16. The program side (the forge split, the extra pot and its on-chain bound) is live since the final upgrade of 2026-12-16. The weekly rebate is computed by the v3 oracle, whose first epoch is published on or after 2026-12-20; until then the extra pot only receives. Nothing in this file is promised: the rebate is paid only while the pot holds XNT and only to Artifacts whose holders burn XEN.*
+*Status 2026-12-16. The program side (the forge split, the extra pot and its on-chain bound) is live since the final upgrade of 2026-12-16. The weekly rebate is computed by the v3 oracle, whose first epoch, epoch 2, was published on 2026-12-21; before it the extra pot only received. Nothing in this file is promised: the rebate is paid only while the pot holds XNT and only to Artifacts whose holders burn XEN.*
 
 This page explains, with exact rules and numbers, how forging an Artifact funds two pots, who the second pot pays, and what a holder can and cannot expect. The Artifact itself, its prices and the market are in [NFT.md](NFT.md). The policy file of the oracle is `oracle/src/extra.ts`; every extra epoch publishes its inputs so anyone can recompute it.
 
@@ -63,7 +63,7 @@ Caps and amounts, not forecasts:
 - The XEN burned has its own market value, which the rebate does not replace.
 - A holder who never burns receives no rebate.
 
-An Artifact is not an investment: half its price is spent, the rebate only tops up your own unpaid burns and is not promised, and holders as a group end below what they paid. The rate falls below 2 whenever the holders who burn need more than the release *R*: more burning holders means a lower rate for each. Taken together, holders can never receive more than the forges paid into the pot. Model results with demand scenarios are published with the first v3 epoch (planned 2026-12-20) in `docs/RISKS.md`.
+An Artifact is not an investment: half its price is spent, the rebate only tops up your own unpaid burns and is not promised, and holders as a group end below what they paid. The rate falls below 2 whenever the holders who burn need more than the release *R*: more burning holders means a lower rate for each. Taken together, holders can never receive more than the forges paid into the pot. Model results with demand scenarios were planned for publication with the first v3 epoch (2026-12-20) in `docs/RISKS.md` and are not published yet.
 
 ## 5. A worked week
 
@@ -102,7 +102,7 @@ Checked by the oracle's property tests and the 2026-10 simulations:
 
 - The rebate is shared from one pot funded only by 25% of each forge, at one rate for every tier, at most 2 XNT for each XNT of counted use, while the pot lasts. A wallet that burns a lot can receive more than its own Artifacts put into the pot, which then comes from what other forges paid in; a wallet that does not burn receives nothing. It is not interest, nothing is owed and nothing is promised: with no new forges the pot pays out what it holds and becomes small; after a mass exit it waits, unpaid, until new forged Artifacts exist.
 - A forged Artifact's floor is half of what was paid, so recycling returns half the price; a rebate, if any, comes only with burns in eligible weeks and is capped as in section 4.
-- Two pots make the base pot smaller than one pot would be: every forge sends 20% to the base pot instead of 40%. Burners without Artifacts receive less from forges than under the v2 split; the model results are published with the first v3 epoch (planned 2026-12-20) in `docs/RISKS.md`.
+- Two pots make the base pot smaller than one pot would be: every forge sends 20% to the base pot instead of 40%. Burners without Artifacts receive less from forges than under the v2 split; the model results were planned for publication with the first v3 epoch (2026-12-20) in `docs/RISKS.md` and are not published yet.
 - XNT is volatile. Prices, floors and rebates are in XNT; their value in dollars moves with it.
 - A rebate may be taxable income where you live.
 - The oracle publishes the extra epochs; if it stops, rebates stop (see [IMMUTABILITY.md](../IMMUTABILITY.md) for the oracle seat and what happens if the oracle disappears). If the project's GitHub account falls, the site, the oracle, the keeper and the epoch files stop and payouts pause; both pots stay locked in the program.
